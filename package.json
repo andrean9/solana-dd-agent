@@ -1,7 +1,13 @@
 {
   "dependencies": {
+    "@solana/wallet-adapter-base": "^0.9.28",
+    "@solana/wallet-adapter-react": "^0.15.40",
+    "@solana/wallet-adapter-react-ui": "^0.9.40",
+    "@solana/wallet-adapter-wallets": "^0.19.40",
+    "@solana/web3.js": "^1.99.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "vite-plugin-node-polyfills": "^0.28.0"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
@@ -27,7 +33,8 @@
     "typecheck": "tsc -b",
     "test:resolve": "tsx scripts/test-resolve.ts",
     "test:phase3": "tsx scripts/test-phase3.ts",
-    "test:phase4": "tsx scripts/test-phase4.ts"
+    "test:phase4": "tsx scripts/test-phase4.ts",
+    "test:phase5": "tsx scripts/test-phase5.tsx"
   },
   "type": "module",
   "version": "0.0.0"

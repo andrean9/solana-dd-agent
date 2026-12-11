@@ -1,5 +1,5 @@
 .page {
-  max-width: 720px;
+  max-width: 960px;
   margin: 0 auto;
   padding: 2rem 1rem;
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -15,6 +15,14 @@
   margin: 0 0 1.5rem;
 }
 
+.muted {
+  color: #666;
+}
+
+.small {
+  font-size: 0.85rem;
+}
+
 .input-row {
   display: flex;
   gap: 0.5rem;
@@ -22,6 +30,7 @@
 
 .input-row input {
   flex: 1;
+  min-width: 0;
   padding: 0.6rem 0.75rem;
   font-size: 1rem;
   border: 1px solid #ccc;
@@ -36,11 +45,34 @@
   background: #2563eb;
   color: #fff;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .input-row button:disabled {
   background: #9ca3af;
   cursor: not-allowed;
+}
+
+.examples {
+  color: #666;
+  font-size: 0.9rem;
+  margin: 0.5rem 0 1.5rem;
+}
+
+.link-button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #2563eb;
+  cursor: pointer;
+  font-size: inherit;
+  text-decoration: underline;
+}
+
+.link-button:disabled {
+  color: #9ca3af;
+  cursor: not-allowed;
+  text-decoration: none;
 }
 
 .note {
@@ -52,4 +84,529 @@
   color: #888;
   font-size: 0.85rem;
   margin-top: 2rem;
+}
+
+.loading {
+  color: #2563eb;
+  margin-top: 1rem;
+}
+
+.error-box {
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px solid #fca5a5;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+/* --- Picker ------------------------------------------------------------ */
+.picker {
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+}
+
+.picker h2 {
+  font-size: 1.1rem;
+  margin: 0 0 0.25rem;
+}
+
+.picker-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0;
+}
+
+.picker-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.6rem 0.75rem;
+  margin-bottom: 0.5rem;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 1rem;
+}
+
+.picker-item:hover {
+  border-color: #2563eb;
+}
+
+/* --- Memo -------------------------------------------------------------- */
+.memo {
+  margin-top: 1.5rem;
+}
+
+.memo-header h2 {
+  font-size: 1.35rem;
+  margin: 0 0 0.25rem;
+}
+
+.memo-summary {
+  font-size: 1.05rem;
+  line-height: 1.6;
+  margin: 1rem 0;
+}
+
+.refresh-button {
+  padding: 0.4rem 0.9rem;
+  font-size: 0.9rem;
+  border: 1px solid #2563eb;
+  border-radius: 6px;
+  background: #fff;
+  color: #2563eb;
+  cursor: pointer;
+}
+
+.sections-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+@media (min-width: 720px) {
+  .sections-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.memo-section {
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  padding: 1rem;
+}
+
+.memo-section h2 {
+  font-size: 1.1rem;
+  margin: 0 0 0.75rem;
+}
+
+.memo-section p {
+  margin: 0.35rem 0;
+  line-height: 1.55;
+}
+
+.memo-section ul {
+  margin: 0.35rem 0;
+  padding-left: 1.25rem;
+}
+
+.kv {
+  margin: 0;
+}
+
+.kv-row {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.3rem 0;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.kv-row:last-child {
+  border-bottom: none;
+}
+
+.kv-key {
+  flex: 0 0 9.5rem;
+  font-weight: 600;
+  color: #444;
+}
+
+.kv-val {
+  flex: 1;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* --- Citations --------------------------------------------------------- */
+.cite {
+  display: inline-block;
+  padding: 0 0.3rem;
+  margin: 0 0.1rem;
+  border: 1px solid #93c5fd;
+  border-radius: 4px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 0.8em;
+  font-family: ui-monospace, monospace;
+  cursor: pointer;
+}
+
+/* --- Flags ------------------------------------------------------------- */
+.flags-summary {
+  margin: 0.5rem 0;
+}
+
+.flag-count {
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  margin-right: 0.35rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.flag-red {
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.flag-yellow {
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.flag-green {
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.flag-neutral,
+.flag-unknown {
+  background: #f3f4f6;
+  color: #374151;
+}
+
+.flag-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0;
+}
+
+.flag {
+  padding: 0.6rem 0.75rem;
+  margin-bottom: 0.5rem;
+  border: 1px solid #ddd;
+  border-left: 4px solid #9ca3af;
+  border-radius: 6px;
+}
+
+.flag-red {
+  border-left-color: #dc2626;
+}
+
+.flag-yellow {
+  border-left-color: #d97706;
+}
+
+.flag-green {
+  border-left-color: #16a34a;
+}
+
+.flag-neutral,
+.flag-unknown {
+  border-left-color: #9ca3af;
+}
+
+.flag-name {
+  font-weight: 600;
+  margin: 0 0 0.25rem;
+}
+
+.flag-dot {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  margin-right: 0.4rem;
+}
+
+.flag-dot-red {
+  background: #dc2626;
+}
+
+.flag-dot-yellow {
+  background: #d97706;
+}
+
+.flag-dot-green {
+  background: #16a34a;
+}
+
+.flag-dot-neutral,
+.flag-dot-unknown {
+  background: #9ca3af;
+}
+
+.flag-status {
+  font-weight: 400;
+  color: #666;
+}
+
+.flag-detail,
+.flag-note {
+  font-size: 0.9rem;
+  margin: 0.25rem 0;
+}
+
+/* --- Tables ------------------------------------------------------------ */
+.table-wrap {
+  overflow-x: auto;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.data-table th,
+.data-table td {
+  text-align: left;
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid #eee;
+  vertical-align: top;
+}
+
+.data-table th {
+  color: #666;
+  font-weight: 600;
+}
+
+/* --- Chart ------------------------------------------------------------- */
+.chart {
+  margin: 0.75rem 0 0;
+}
+
+.chart-svg {
+  width: 100%;
+  height: 80px;
+  display: block;
+}
+
+.chart figcaption {
+  font-size: 0.8rem;
+  color: #666;
+  margin-top: 0.25rem;
+}
+
+/* --- Sell Watch -------------------------------------------------------- */
+.sellwatch {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed #ddd;
+}
+
+.sellwatch h3 {
+  font-size: 1rem;
+  margin: 0 0 0.5rem;
+}
+
+.sell-events {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+}
+
+.sell-event {
+  padding: 0.6rem 0.75rem;
+  margin-bottom: 0.5rem;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+}
+
+.sell-label {
+  font-weight: 600;
+}
+
+/* --- Sources ----------------------------------------------------------- */
+.sources-panel {
+  margin-top: 1.5rem;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  padding: 1rem;
+}
+
+.sources-panel h2 {
+  font-size: 1.1rem;
+  margin: 0 0 0.5rem;
+}
+
+.source-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0;
+}
+
+.source-entry {
+  padding: 0.6rem 0.75rem;
+  margin-bottom: 0.5rem;
+  border: 1px solid #eee;
+  border-radius: 6px;
+}
+
+.source-entry.source-highlight {
+  border-color: #2563eb;
+  background: #eff6ff;
+  transition: background 0.3s;
+}
+
+.source-head {
+  margin: 0 0 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.source-head code {
+  font-size: 0.85rem;
+}
+
+.source-meta {
+  font-size: 0.85rem;
+  color: #666;
+  margin: 0.2rem 0;
+}
+
+.source-snippet {
+  font-size: 0.8rem;
+  margin: 0.2rem 0;
+  overflow-wrap: anywhere;
+}
+
+.source-snippet code {
+  color: #444;
+}
+
+.derived-block h3 {
+  font-size: 1rem;
+  margin: 1rem 0 0.5rem;
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.status-ok {
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.status-bad {
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.memo-footer {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid #ddd;
+  color: #666;
+  font-size: 0.9rem;
+}
+
+.memo-footer p {
+  margin: 0.25rem 0;
+}
+
+/* --- Wallet ------------------------------------------------------------ */
+.wallet-panel {
+  margin: 1.5rem 0;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  padding: 1rem;
+}
+
+.wallet-panel h2 {
+  font-size: 1.1rem;
+  margin: 0 0 0.5rem;
+}
+
+.wallet-panel p {
+  margin: 0.4rem 0;
+}
+
+/* --- Dark mode --------------------------------------------------------- */
+@media (prefers-color-scheme: dark) {
+  .sub,
+  .note,
+  .muted,
+  .examples {
+    color: #aaa;
+  }
+
+  .input-row input {
+    background: #222;
+    color: #eee;
+    border-color: #444;
+  }
+
+  .memo-section,
+  .picker,
+  .sources-panel,
+  .wallet-panel {
+    border-color: #333;
+  }
+
+  .kv-key {
+    color: #ccc;
+  }
+
+  .kv-row {
+    border-bottom-color: #222;
+  }
+
+  .flag,
+  .sell-event,
+  .picker-item {
+    border-color: #333;
+    background: #1a1a1a;
+  }
+
+  .flag-neutral,
+  .flag-unknown {
+    background: #222;
+    color: #ccc;
+  }
+
+  .flag-count.flag-neutral,
+  .flag-count.flag-unknown {
+    background: #222;
+    color: #ccc;
+  }
+
+  .data-table th,
+  .data-table td {
+    border-bottom-color: #222;
+  }
+
+  .source-entry {
+    border-color: #222;
+  }
+
+  .source-entry.source-highlight {
+    background: #1e293b;
+  }
+
+  .cite {
+    background: #1e293b;
+    border-color: #3b82f6;
+    color: #93c5fd;
+  }
+
+  .error-box {
+    background: #2a1215;
+    border-color: #7f1d1d;
+    color: #fecaca;
+  }
+
+  .memo-footer {
+    border-top-color: #333;
+    color: #aaa;
+  }
+
+  .sellwatch {
+    border-top-color: #333;
+  }
+
+  .refresh-button {
+    background: #111;
+  }
 }

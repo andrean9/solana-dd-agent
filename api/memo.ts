@@ -15,6 +15,7 @@ import type { TokenBundle } from './pipeline.ts'
 import type { RiskFlag } from './flags.ts'
 import type { SellWatchResult } from './sellwatch.ts'
 import type { HolderSnapshot } from './snapshot.ts'
+import type { Peer, TopHolder } from './types.ts'
 import {
   sourceIdsForKey,
   type DerivedProvenance,
@@ -103,6 +104,23 @@ export interface MemoDocument {
   derived: DerivedProvenance[]
   /** Fresh snapshot the client stores (localStorage) for the next refresh. */
   snapshot: HolderSnapshot | null
+  /**
+   * Price series for the UI sparkline (Fase 5): 30-day market chart (C2)
+   * when the token is listed, else the top pool's OHLCV closes (L2).
+   * Null when neither series exists. Points are [timestamp_ms, price_usd].
+   */
+  chart: { label: string; points: Array<[number, number]> } | null
+  /**
+   * Structured top holders for the UI table (Fase 5): the section body
+   * carries the same top-10 as text, but the table needs addresses, labels
+   * and values as data (links to the explorer, "tanpa label" handling,
+   * expand to all 40).
+   */
+  holders: { lastUpdatedAt: string | null; holders: TopHolder[] } | null
+  /** Structured category peers for the UI table (Fase 5). */
+  peers: Peer[]
+  /** Human-readable peer category name (Fase 5 polish, see pipeline.ts). */
+  peerCategory: string | null
   /** Facts referenced by the template: each has a source id. */
   facts: Record<string, { value: string; sourceIds: string[] }>
 }
@@ -400,7 +418,7 @@ export function renderMemo(
           status: 'ok',
           reason: null,
           body: [
-            `Kategori: ${bundle.peerCategory ?? 'tidak tersedia'} ${srcRef([...coinDataSrc, ...categoriesSrc])}`,
+            `Kategori: ${bundle.peerCategoryName ?? bundle.peerCategory ?? 'tidak tersedia'} ${srcRef([...coinDataSrc, ...categoriesSrc])}`,
             'Pembanding:',
             ...bundle.peers.map((p) => {
               const change =
@@ -501,6 +519,25 @@ export function renderMemo(
     sources,
     derived,
     snapshot: sellWatch?.snapshot ?? null,
+    // Sparkline series (Fase 5): prefer the 30-day market chart (C2); fall
+    // back to the top pool's OHLCV closes (L2) for unlisted tokens.
+    chart:
+      bundle.marketChart && bundle.marketChart.prices.length > 1
+        ? { label: 'Harga 30 hari (CoinGecko)', points: bundle.marketChart.prices }
+        : ohlcvRows.length > 1
+          ? {
+              label: 'Harga pool 30 hari (OHLCV)',
+              points: ohlcvRows.map((r) => [r[0] * 1000, r[4]] as [number, number]),
+            }
+          : null,
+    holders: bundle.topHolders
+      ? {
+          lastUpdatedAt: bundle.topHolders.lastUpdatedAt,
+          holders: bundle.topHolders.holders,
+        }
+      : null,
+    peers: bundle.peers,
+    peerCategory: bundle.peerCategoryName ?? bundle.peerCategory,
     facts,
   }
 }

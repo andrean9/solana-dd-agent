@@ -62,6 +62,9 @@ export interface TokenBundle {
   marketChart: MarketChart | null
   peers: Peer[]
   peerCategory: string | null
+  /** Human-readable category name for peerCategory (Fase 5 polish: the UI
+   * shows the name, not the raw id). Null when the name is unknown. */
+  peerCategoryName: string | null
   sections: Record<string, SectionStatus>
   sources: SourceEntry[]
   fetchedAt: string
@@ -288,6 +291,7 @@ export async function fetchTokenBundle(
   // --- Wave 2c: peers (C4), paginated until 5 collected ----------------------
   let peers: Peer[] = []
   let peerCategory: string | null = null
+  let peerCategoryName: string | null = null
   if (coin) {
     try {
       // Categories are cached 1h (SPEC §4.2). A cache hit makes no call, so
@@ -320,6 +324,8 @@ export async function fetchTokenBundle(
           .find((id): id is string => typeof id === 'string')
         if (categoryId) {
           peerCategory = categoryId
+          peerCategoryName =
+            categories.find((c) => c.id === categoryId)?.name ?? null
           const seen = new Set<string>([coin.id])
           for (let page = 1; page <= 3 && peers.length < 5; page++) {
             const pageRes = await log.recordCall(
@@ -380,6 +386,7 @@ export async function fetchTokenBundle(
     marketChart,
     peers,
     peerCategory,
+    peerCategoryName,
     sections,
     sources: log.entries,
     fetchedAt,
