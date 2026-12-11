@@ -59,6 +59,14 @@ import type { Trade } from './types.ts'
 export interface DdRequestBody {
   query?: unknown
   previousSnapshot?: unknown
+  /**
+   * Lightweight mode (SPEC §2.5.2, Fase 10): watchlist re-checks only
+   * need the deterministic memo (price, reserve, flags, Sell Watch) —
+   * they skip the one Gemini call per memo, so a "check all" over a
+   * watchlist does not burn the thin free-tier LLM quota. The memo is
+   * otherwise identical; `analysis` stays null.
+   */
+  lightweight?: unknown
 }
 
 export interface DdError {
@@ -115,8 +123,8 @@ function publicErrorMessage(err: unknown): string {
   return 'Terjadi kesalahan tak terduga.'
 }
 
-function cacheKey(mint: string, prevSnapshotTime: string | null): string {
-  return `${mint}|${prevSnapshotTime ?? 'none'}`
+function cacheKey(mint: string, prevSnapshotTime: string | null, lightweight: boolean): string {
+  return `${mint}|${prevSnapshotTime ?? 'none'}|${lightweight ? 'light' : 'full'}`
 }
 
 /**
@@ -175,8 +183,12 @@ export async function handleDd(
   const mint = resolved.mint
   const prevSnapshot = validateSnapshot(body.previousSnapshot, mint)
   const prevTime = prevSnapshot ? prevSnapshot.fetchedAt : null
+  // Lightweight mode (SPEC §2.5.2): watchlist re-checks skip the LLM.
+  // The cache key MUST include it — a cached lightweight memo (analysis
+  // null) must never be served to a full request, and vice versa.
+  const lightweight = body.lightweight === true
 
-  const key = cacheKey(mint, prevTime)
+  const key = cacheKey(mint, prevTime, lightweight)
   const cached = memoCache.get(key)
   if (cached && Date.now() - cached.at < CACHE_TTL_MS) {
     return { ok: true, memo: cached.memo }
@@ -240,10 +252,14 @@ export async function handleDd(
   // LLM synthesis (SPEC §5.2, Fase 6): exactly one Gemini call per
   // memo; template fallback on any failure. Never throws — the memo
   // always issues. The client is built from env here so tests can
-  // inject a stub (or null) instead.
-  const llmClient =
-    llm === undefined ? createGeminiClientFromEnv() : llm
-  memo.analysis = await synthesizeAnalysis(memo, llmClient)
+  // inject a stub (or null) instead. Lightweight mode (SPEC §2.5.2)
+  // skips the call entirely — watchlist re-checks only need the
+  // deterministic memo, and `analysis` stays null by design.
+  if (!lightweight) {
+    const llmClient =
+      llm === undefined ? createGeminiClientFromEnv() : llm
+    memo.analysis = await synthesizeAnalysis(memo, llmClient)
+  }
 
   memoCache.set(key, { memo, at: Date.now() })
   return { ok: true, memo }

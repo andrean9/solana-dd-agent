@@ -36,7 +36,8 @@
     "test:phase4": "tsx scripts/test-phase4.ts",
     "test:phase5": "tsx scripts/test-phase5.tsx",
     "test:phase6": "tsx scripts/test-phase6.ts",
-    "test:phase7": "tsx scripts/test-phase7.tsx"
+    "test:phase7": "tsx scripts/test-phase7.tsx",
+  "test:phase10": "tsx scripts/test-phase10.tsx"
   },
   "type": "module",
   "version": "0.0.0"

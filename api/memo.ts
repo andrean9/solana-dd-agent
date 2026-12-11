@@ -145,6 +145,18 @@ export interface MemoDocument {
    * Agen". Null until api/dd.ts fills it via synthesizeAnalysis.
    */
   analysis: MemoAnalysis | null
+  /**
+   * Watchlist state (SPEC §2.5.2, Fase 10): the numbers the watchlist
+   * compares between checks — current price, top-pool reserve, and the
+   * number of red flags. Plain numbers (not formatted strings) so the
+   * client can diff them deterministically. Nulls mean "not available",
+   * never 0.
+   */
+  watch: {
+    priceUsd: number | null
+    reserveUsd: number | null
+    redFlags: number
+  }
 }
 
 function pct(v: number): string {
@@ -564,6 +576,12 @@ export function renderMemo(
     // LLM synthesis is filled by api/dd.ts (synthesizeAnalysis) — the
     // deterministic renderer never calls the LLM itself.
     analysis: null,
+    // Watchlist comparison state (SPEC §2.5.2, Fase 10).
+    watch: {
+      priceUsd,
+      reserveUsd: bundle.pools[0]?.reserveUsd ?? null,
+      redFlags: reds.length,
+    },
   }
 }
 

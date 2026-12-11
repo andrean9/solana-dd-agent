@@ -182,6 +182,39 @@ missing value is shown as "not available".
   candle (11 Nov) and the OHLCV-fallback sparkline was time-reversed;
   (2) `App.css` was rewritten in phase 5 but never imported, so the page
   rendered unstyled. Both have regression tests.
+- **Tests (phase 10):** `npm run test:phase10` (62 fixture + 68 live
+  checks: Watchlist add/remove, alert derivation, lightweight mode).
+
+## Watchlist (autonomous monitoring)
+
+The memo used to be purely on-demand — it only existed when the user
+asked for it. The Watchlist (phase 10, SPEC §2.5.2) closes that gap:
+
+- Save a token to the Watchlist from any memo (up to 10 tokens,
+  stored in this browser's localStorage).
+- The app re-checks every watched token automatically when it opens
+  (at most once per 5 minutes) and whenever you press "Periksa ulang
+  semua". Each re-check is one lightweight `/api/dd` call per token
+  (`lightweight: true`): the full deterministic memo — price, reserve,
+  flags, Sell Watch — without a Gemini call, so a full check does not
+  burn the thin free-tier LLM quota. The stored Sell Watch snapshot is
+  sent back, so sell diffs work exactly like a manual memo refresh.
+- An alert lands in the history only when something actually changed:
+  a top-holder sell event, price moving ≥ 5%, pool reserve moving
+  ≥ 10%, or the red-flag count going up. No change → no alert.
+  Every alert links back to the memo (`?token=<mint>`).
+
+**Honest scope:** checks run while the app is open in this browser.
+There is no server-side scheduled check in v1 — the panel says so
+plainly. We investigated it and decided against it: Vercel Cron Jobs
+on Hobby run at most once a day (a more frequent expression fails the
+deployment), and, more decisively, each user's watchlist lives in
+their own browser's localStorage — the server does not know what to
+check, and there is no free persistent shared store on the current
+stack. A cron with nowhere to store and nothing to deliver would be
+theater. The documented future path (SPEC §2.5.2) is a server-side
+watchlist store (e.g. Vercel KV) + a schedule + an optional webhook
+(`WATCHLIST_WEBHOOK_URL`, never committed).
 
 ## How Solana is used
 
@@ -199,7 +232,7 @@ Three layers:
    per-token ownership panel (W1 balances + W2 PnL, server-side):
    balance, USD value, share of the Solana wallet value, and honest
    "tidak dapat dihitung" PnL when CoinGecko has no trade history for
-   the token (`npm run test:phase7`, 53 fixture checks / 55 live).
+   the token (`npm run test:phase7`, 54 fixture checks / 56 live).
 3. **Onchain verification (trust):** mint/freeze authority, honeypot status,
    developer holding, and launchpad/graduation state are read from onchain
    token data, not opinions.
