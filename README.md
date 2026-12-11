@@ -5,9 +5,10 @@ memo where **every number links back to its data source**. Built for the
 [Long Tail hackathon](https://superteam.fun/earn/hackathon/long-tail) (CoinGecko API ×
 Superteam), track **AI Agents**.
 
-> **Status: Phase 0 — repository + deployment skeleton.** The memo pipeline
-> (API adapters, risk engine, citations, UI, LLM) lands in phases 1–6.
-> Submission deadline: **16 Dec 2026, 06:59 WIB** (15 Dec 2026, 23:59 UTC).
+> **Status: Phase 1 done — CoinGecko adapters (Pro / Demo / GeckoTerminal),
+> fixtures from real Pro API responses, and backend hardening (§4.2) are in.
+> Next: Phase 2 (core pipeline).** Submission deadline:
+> **16 Dec 2026, 06:59 WIB** (15 Dec 2026, 23:59 UTC).
 
 ## Quick start
 
@@ -32,21 +33,40 @@ used — one backend implementation, two runtimes.
 ## Deploy (Vercel)
 
 `vercel.json` is ready (SPA rewrites + `maxDuration: 30` for `/api/dd`).
-Deployment to Vercel is pending the owner's Vercel account; set the
-environment variables in the Vercel dashboard (never in the repo):
+The owner's Vercel account is ready (team "Musang King", slug
+`musang-king`, Hobby/free). Deployment still needs the owner's separate
+go-ahead (phase 9); when it happens, set the environment variables in the
+Vercel dashboard (never in the repo):
 
 - `COINGECKO_API_KEY` — CoinGecko Analyst key (hackathon)
 - `GEMINI_API_KEY` — Gemini API key (Google AI Studio, free tier)
 
 ## How CoinGecko API is used
 
-*(Filled in as phases 1–4 land.)* The memo is built entirely from CoinGecko
-API data: onchain token info, token data and top pools, OHLCV, top holders and
-holder history, coin data, market chart, categories and category peers, and
-(optionally) wallet balances. Every number in the memo carries a citation
-`[n]` pointing at the exact API call, fetch time, and raw value in the
-Sources panel. No number is invented; a missing value is shown as
-"not available".
+The memo is built entirely from CoinGecko API data through three adapters in
+`api/coingecko.ts`, all mapping into one internal model (`api/types.ts`):
+
+- **Pro** (`pro-api.coingecko.com`, Analyst key): onchain search, token info
+  & data, token price, pools, OHLCV, `top_holders` (`holders=40` — `max`
+  returns only 10), `holders_chart`, coin data, market chart, categories,
+  category peers, wallet balances/PnL, token trades.
+- **Demo** (`api.coingecko.com`, keyless): coin-level endpoints only
+  (`/search`, `/coins/{id}`, `/market_chart`, `/categories/list`,
+  `/coins/markets`). Onchain endpoints answer 401 without a Demo key, so the
+  Demo adapter refuses them with a typed `not_available` error.
+- **GeckoTerminal** (`api.geckoterminal.com`, keyless): the public onchain
+  fallback — token info/data, pools, OHLCV. Its token endpoint returns
+  relationship ids for top pools, not pool objects.
+
+Adapters are verified against fixtures of real Pro API responses
+(`api/fixtures/`, Jupiter/JUP, captured 11 Dec 2026): `npm run test:adapters`
+(28 checks, no network, no key) and `npm run smoke` (live GeckoTerminal,
+no key). Backend hardening (`api/security.ts`, SPEC §4.2): input validation
+(mint vs ticker), endpoint allowlist, per-IP rate limit (60/min), TTL cache,
+and error sanitization so no key ever reaches a log or the browser. Every
+number in the memo carries a citation `[n]` pointing at the exact API call,
+fetch time, and raw value in the Sources panel. No number is invented; a
+missing value is shown as "not available".
 
 ## How Solana is used
 

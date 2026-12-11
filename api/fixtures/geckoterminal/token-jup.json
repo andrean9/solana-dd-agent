@@ -1,0 +1,41 @@
+{
+ "data": {
+  "id": "solana_JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+  "type": "token",
+  "attributes": {
+   "address": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+   "name": "Jupiter",
+   "symbol": "JUP",
+   "decimals": 6,
+   "image_url": "https://coin-images.coingecko.com/coins/images/34188/large/jup.png?1704266489",
+   "coingecko_coin_id": "jupiter-exchange-solana",
+   "total_supply": "6861485326920008.0",
+   "normalized_total_supply": "6861485326.92001",
+   "price_usd": "0.1888284554",
+   "fdv_usd": "1295643676.01588",
+   "total_reserve_in_usd": "3087282.49133010080923581950393639095070925825576922695509953548586869496581946915279866691065",
+   "volume_usd": {
+    "h24": "2341551.58421867"
+   },
+   "market_cap_usd": "626791359.755683"
+  },
+  "relationships": {
+   "top_pools": {
+    "data": [
+     {
+      "id": "solana_C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg",
+      "type": "pool"
+     },
+     {
+      "id": "solana_C1MgLojNLWBKADvu9BHdtgzz1oZX4dZ5zGdGcgvvW8Wz",
+      "type": "pool"
+     },
+     {
+      "id": "solana_HfgjZDmexhFVD28Vkb1NbQwWeXP3uDcVTLPjSGHmRHhL",
+      "type": "pool"
+     }
+    ]
+   }
+  }
+ }
+}

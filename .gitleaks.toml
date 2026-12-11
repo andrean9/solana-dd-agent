@@ -1,0 +1,10 @@
+# Gitleaks config for solana-dd-agent.
+#
+# The fixtures in api/fixtures/ are public market data captured from the
+# public CoinGecko API: Solana mint addresses, pool addresses, wallet
+# addresses and transaction hashes. They are public blockchain data, not
+# secrets — but base58 addresses trip the generic-api-key rule, so the
+# fixtures directory is allowlisted here. Never put a real key in a fixture.
+
+[allowlist]
+paths = ['''api/fixtures/.*''']

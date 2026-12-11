@@ -1,0 +1,142 @@
+[
+ {
+  "category_id": "centralized-exchange-cex-product",
+  "name": "Centralized Exchange (CEX) Product"
+ },
+ {
+  "category_id": "centralized-exchange-token-cex",
+  "name": "Centralized Exchange (CEX) Token"
+ },
+ {
+  "category_id": "codex-ecosystem",
+  "name": "Codex Ecosystem"
+ },
+ {
+  "category_id": "coinbase-50-index",
+  "name": "Coinbase 50 Index"
+ },
+ {
+  "category_id": "decentralized-exchange",
+  "name": "Decentralized Exchange (DEX)"
+ },
+ {
+  "category_id": "decentralized-finance-defi",
+  "name": "Decentralized Finance (DeFi)"
+ },
+ {
+  "category_id": "defiance-capital-portfolio",
+  "name": "DeFiance Capital Portfolio"
+ },
+ {
+  "category_id": "defi-index",
+  "name": "DeFi Index"
+ },
+ {
+  "category_id": "defimetachain-ecosystem",
+  "name": "DefiMetaChain Ecosystem"
+ },
+ {
+  "category_id": "defiverse-ecosystem",
+  "name": "Defiverse Ecosystem"
+ },
+ {
+  "category_id": "dex-aggregator",
+  "name": "Dex Aggregator"
+ },
+ {
+  "category_id": "exchange-based-tokens",
+  "name": "Exchange-based Tokens"
+ },
+ {
+  "category_id": "gmci-30-index",
+  "name": "GMCI 30 Index"
+ },
+ {
+  "category_id": "gmci-defi-index",
+  "name": "GMCI DeFi Index"
+ },
+ {
+  "category_id": "gmci-depin-index",
+  "name": "GMCI DePIN Index"
+ },
+ {
+  "category_id": "gmci-index",
+  "name": "GMCI Index"
+ },
+ {
+  "category_id": "gmci-layer-1-index",
+  "name": "GMCI Layer 1 Index"
+ },
+ {
+  "category_id": "gmci-layer-2-index",
+  "name": "GMCI Layer 2 Index"
+ },
+ {
+  "category_id": "gmci-meme-index",
+  "name": "GMCI Meme Index"
+ },
+ {
+  "category_id": "index-coin",
+  "name": "Index"
+ },
+ {
+  "category_id": "defi-pulse-index-dpi",
+  "name": "Index Coop Defi Index"
+ },
+ {
+  "category_id": "index-coop-metaverse-index",
+  "name": "Index Coop Metaverse Index"
+ },
+ {
+  "category_id": "nft-index",
+  "name": "NFT Index"
+ },
+ {
+  "category_id": "radardex-launchpad",
+  "name": "RadarDex Launchpad"
+ },
+ {
+  "category_id": "solana-ecosystem",
+  "name": "Solana Ecosystem"
+ },
+ {
+  "category_id": "solana-meme-coins",
+  "name": "Solana Meme"
+ },
+ {
+  "category_id": "token-2022",
+  "name": "Solana Token-2022"
+ },
+ {
+  "category_id": "tokenized-commodity-exchange-traded-products-etps",
+  "name": "Tokenized Commodity Exchange-Traded Products (ETPs)"
+ },
+ {
+  "category_id": "tokenized-exchange-traded-funds-etfs",
+  "name": "Tokenized Exchange-Traded Funds (ETFs)"
+ },
+ {
+  "category_id": "tokenized-exchange-traded-product-etps",
+  "name": "Tokenized Exchange-Traded Product (ETPs)"
+ },
+ {
+  "category_id": "0g-ecosystem",
+  "name": "0g Ecosystem"
+ },
+ {
+  "category_id": "4chan-themed",
+  "name": "4chan-Themed"
+ },
+ {
+  "category_id": "8bit-chain-ecosystem",
+  "name": "8Bit Chain Ecosystem"
+ },
+ {
+  "category_id": "aarna-vault-tokens",
+  "name": "aarna Vault Tokens"
+ },
+ {
+  "category_id": "aave-tokens",
+  "name": "Aave Tokens"
+ }
+]

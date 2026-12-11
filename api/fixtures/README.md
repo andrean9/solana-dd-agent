@@ -1,0 +1,38 @@
+# Fixtures — real API responses, captured 11 Dec 2026
+
+All fixtures are real responses for Jupiter (JUP,
+`JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN`), captured 11 Dec 2026
+~21:40 WIB. They contain public market data only — no API keys. The
+directory is allowlisted in the repo-root `.gitleaks.toml` because public
+Solana addresses (mints, pools, wallets, tx hashes) trip gitleaks'
+generic-api-key rule; never put a real key in a fixture.
+
+## Layout
+
+- `pro/` — CoinGecko Pro API (`pro-api.coingecko.com/api/v3`, Analyst key).
+  Trimmed for size: pool lists keep the first 3, markets keep the first 8,
+  trades keep the first 5, market-chart series are downsampled to one point
+  per day, holders-chart keeps the last 30 points, coin description is
+  truncated to 200 chars.
+- `demo/` — CoinGecko Demo API (`api.coingecko.com/api/v3`) without a key.
+- `geckoterminal/` — GeckoTerminal (`api.geckoterminal.com/api/v2`), keyless.
+
+## Verified facts (live, 11 Dec 2026)
+
+- Pro: every endpoint answers 200, including Analyst+ `top_holders`,
+  `holders_chart`, `wallets/balances` and `trades` (R-2 closed: trades works).
+- `holders=max` returns only 10 holders; `holders=40` returns 40. The
+  adapters always request 40 for Solana.
+- Top-10 JUP = 64.71%, exactly the SPEC example. All top-10 labels are null.
+- `total_value_usd`, holder `amount`/`percentage`/`value` and
+  GeckoTerminal `price_usd` arrive as strings, not numbers.
+- Demo keyless: `/search`, `/coins/{id}`, `/market_chart`,
+  `/coins/categories/list`, `/coins/markets` answer 200. Demo **onchain**
+  endpoints answer 401 ("Requests without API key are not allowed for this
+  endpoint") — the Demo adapter therefore exposes coin-level methods only.
+  The SPEC's "Jalur A via Demo without a key" does not hold for onchain
+  data; GeckoTerminal is the only keyless onchain source.
+- `/coins/jupiter` (Demo, keyless) returns a different coin ("Jupiter
+  Project", Ethereum) than the Solana JUP token. Never guess a coin id from
+  a ticker — always use `coingecko_coin_id` from token info/data.
+- No response carries rate-limit headers; quota is read via `/key`.

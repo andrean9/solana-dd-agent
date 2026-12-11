@@ -1,0 +1,20 @@
+{
+ "data": {
+  "id": "0eca5cfe-6e23-47a9-9219-6543e4bcab8b",
+  "type": "simple_token_price",
+  "attributes": {
+   "token_prices": {
+    "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN": "0.188828455397640857874402384235713280604453079620854780863004385"
+   },
+   "market_cap_usd": {
+    "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN": "626791359.7556832"
+   },
+   "h24_volume_usd": {
+    "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN": "2341551.58421867"
+   },
+   "h24_price_change_percentage": {
+    "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN": "-6.904545038172481"
+   }
+  }
+ }
+}
