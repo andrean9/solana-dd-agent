@@ -12,7 +12,7 @@
  *       read-only note, no address.
  *   [3] WalletPanel SSR, connected (pre-connected dummy adapter) — shows
  *       the short address + the "no signature, no funds" note.
- *   [4] MemoView SSR, fixture memo — all six sections, chart, clickable
+ *   [4] MemoView SSR, fixture memo — all eight sections, chart, clickable
  *       citation chips, Sources panel, peer category shown by NAME (not
  *       the raw id), disclaimers and the CoinGecko attribution.
  *   [5] MemoView SSR, H1-down memo — the holders section is honestly
@@ -287,7 +287,7 @@ async function main() {
   console.log('\n[4] MemoView SSR, fixture memo (JUP)')
   clearDdCache()
   clearCategoriesCache()
-  const first = await handleDd({ query: MINT }, fixtureSources())
+  const first = await handleDd({ query: MINT }, fixtureSources(), undefined, null)
   check('fixture handleDd returns ok', first.ok === true)
   if (!first.ok) {
     console.log(`\n${passed} passed, ${failed} failed`)
@@ -298,6 +298,8 @@ async function main() {
   const second = await handleDd(
     { query: MINT, previousSnapshot: first.memo.snapshot ?? undefined },
     fixtureSources(),
+    undefined,
+    null,
   )
   check('refresh with previous snapshot returns ok', second.ok === true)
   if (!second.ok) {
@@ -362,7 +364,7 @@ async function main() {
   console.log('\n[5] MemoView SSR, H1-down memo (holders unavailable)')
   clearDdCache()
   clearCategoriesCache()
-  const noHolders = await handleDd({ query: MINT }, failingHoldersSources())
+  const noHolders = await handleDd({ query: MINT }, failingHoldersSources(), undefined, null)
   check('H1-down handleDd returns ok', noHolders.ok === true)
   if (noHolders.ok) {
     const m2 = noHolders.memo
@@ -436,13 +438,15 @@ async function main() {
       const liveHtml = renderToStaticMarkup(
         <MemoView memo={live.memo} onRefresh={() => undefined} />,
       )
-      check('live memo renders all six sections', [
+      check('live memo renders all eight sections', [
         'Identitas Token',
         'Harga &amp; Riwayat',
         'Likuiditas &amp; Pool',
         'Konsentrasi Holder',
         'Keamanan &amp; Risiko',
         'Pembanding Se-Kategori',
+        'Verifikasi Onchain (RPC)',
+        'Kenapa Harganya Bergerak?',
       ].every((t) => liveHtml.includes(t)))
       check(
         'live: holders unavailable without a key (honest)',

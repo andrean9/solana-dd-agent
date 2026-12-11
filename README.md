@@ -5,15 +5,20 @@ memo where **every number links back to its data source**. Built for the
 [Long Tail hackathon](https://superteam.fun/earn/hackathon/long-tail) (CoinGecko API ×
 Superteam), track **AI Agents**.
 
-> **Status: Phase 8 done — QA + competitive polish.**
+> **Status: Phase 10 + 11 done — mode otonom + penutup rank 1.**
 > The memo renders in the browser with clickable `[n]` citations, a Sources
 > panel, Sell Watch, LLM "Analisis Agen" (Gemini, validated per sentence),
 > and read-only wallet connect (Phantom/Solflare, no signing) with a
 > per-token ownership panel: balance, USD value, share of the Solana wallet
 > value, and per-token PnL when CoinGecko has trade history for it.
-> Phase 8 verified the whole suite from scratch (fixture + live), fixed
-> two real bugs found by visual QA (see below), and took the screenshots
-> in `docs/screenshots/`.
+> Phase 10 added the autonomous Watchlist (client-side re-checks,
+> lightweight mode). Phase 11 added the rank-1 closers: a 0–100
+> due-diligence score computed from the flags (weights published below),
+> an onchain RPC cross-check of mint/freeze authority + a Token-2022
+> extension audit, and a deterministic "why did it move?" explainer.
+> The memo now has eight sections. Phase 8 verified the whole suite from
+> scratch (fixture + live), fixed two real bugs found by visual QA (see
+> below), and took the screenshots in `docs/screenshots/`.
 > Next: Phase 9 (deploy final, video, submit — needs the owner's separate
 > go-ahead). Submission deadline:
 > **16 Dec 2026, 06:59 WIB** (15 Dec 2026, 23:59 UTC).
@@ -24,7 +29,7 @@ Captured 11 Dec 2026 from the local dev server (keyless Demo +
 GeckoTerminal) with a headless browser — real live data, no mocks:
 
 - **JUP memo (desktop):** `docs/screenshots/memo-jup-desktop.png` — all
-  six sections, flags, sparkline, citations, Sources panel.
+  eight sections, flags, sparkline, citations, Sources panel.
 - **bob memo (desktop):** `docs/screenshots/memo-bob-desktop.png` — the
   unlisted-token path: onchain sections work, coin/peers honestly
   "tidak tersedia".
@@ -37,10 +42,11 @@ token's memo directly.
 ## Demo
 
 Open http://localhost:5173, paste a ticker (`JUP`) or a mint address, and
-press **Analisis**. The memo shows all six sections (Identitas, Harga &
+press **Analisis**. The memo shows all eight sections (Identitas, Harga &
 Riwayat, Likuiditas & Pool, Konsentrasi Holder, Keamanan & Risiko,
-Pembanding Se-Kategori), a 30-day price sparkline, risk flags, the Top
-Holder Sell Watch, and a Sources panel — every number carries a clickable
+Pembanding Se-Kategori, Verifikasi Onchain (RPC), Kenapa Harganya
+Bergerak?), a 0–100 due-diligence score at the top, a 30-day price
+sparkline, risk flags, the Top Holder Sell Watch, and a Sources panel — every number carries a clickable
 `[n]` citation that jumps to the exact API call behind it (endpoint,
 fetch time, raw value). A section whose data is missing says "tidak
 tersedia" with the reason; no number is ever invented.
@@ -57,7 +63,8 @@ the same way (GeckoTerminal trending pools → `coingecko_coin_id` null →
 token data + top holders 200).
 
 **Keyless demo:** without a Pro key the dev server runs on the Demo +
-GeckoTerminal adapters. Top holders and Sell Watch then show "unavailable"
+GeckoTerminal adapters. Top holders and Sell Watch then show "tidak
+tersedia"
 with the reason — that is correct behaviour, not a bug (those endpoints
 need the Analyst key). The Demo API is rate-limited, so a burst of memos
 can 429 a call; the memo still issues, with the affected section marked
@@ -74,7 +81,7 @@ PnL from W2 when CoinGecko has trade history for it. A holding with
 `value_usd: null` is shown as "tidak dapat dinilai", never $0; when W2
 returns no entry for the token, PnL is "tidak dapat dihitung" with the
 reason — the 24h price change is never labelled PnL. Without a Pro key
-the panel is honestly "unavailable" (W1/W2 are Analyst+).
+the panel is honestly "tidak tersedia" (W1/W2 are Analyst+).
 
 
 ## Quick start
@@ -133,7 +140,7 @@ no key). Pro also exposes `/key` (plan + quota) for quota monitoring. Backend ha
 and error sanitization so no key ever reaches a log or the browser. Every
 number in the memo carries a citation `[n]` pointing at the exact API call,
 fetch time, and raw value in the Sources panel. No number is invented; a
-missing value is shown as "not available".
+missing value is shown as "tidak tersedia".
 
 ### Core pipeline (phase 2)
 
@@ -184,6 +191,15 @@ missing value is shown as "not available".
   rendered unstyled. Both have regression tests.
 - **Tests (phase 10):** `npm run test:phase10` (62 fixture + 68 live
   checks: Watchlist add/remove, alert derivation, lightweight mode).
+- **Tests (phase 11):** `npm run test:phase11` (97 fixture + 104 live
+  checks: RPC cross-check + Token-2022 audit, verdict score, "why did it
+  move?", MemoView SSR with the verdict band, language polish).
+  Live-verified 12 Dec 2026: JUP RPC `ok` (SPL Token, mint/freeze revoked,
+  chain agrees with CoinGecko), bob RPC `ok` (Token-2022, no extensions).
+  Total suite: 458 fixture checks + 454 live checks verified this round
+  (phase 6's 44 live checks are pending — the Gemini API timed out from
+  this machine during the run; the product does not depend on it, the
+  template fallback covers it).
 
 ## Watchlist (autonomous monitoring)
 
@@ -216,6 +232,58 @@ theater. The documented future path (SPEC §2.5.2) is a server-side
 watchlist store (e.g. Vercel KV) + a schedule + an optional webhook
 (`WATCHLIST_WEBHOOK_URL`, never committed).
 
+## Skor due-diligence, verifikasi onchain & kenapa bergerak (phase 11)
+
+**Skor due-diligence.** One 0–100 score at the top of every memo,
+computed only from the deterministic risk flags — it adds no new
+judgement, it just makes the flag mix readable in one number. The
+weights are product rules, published here so a judge can recompute the
+score from the flag list:
+
+| Flag status | Points |
+|---|---|
+| 🔴 red | −20 |
+| 🟡 yellow | −5 |
+| ⚪ unknown | −2 |
+| 🟢 green / neutral | 0 (a green flag never offsets a red one) |
+
+`score = clamp(100 − 20·red − 5·yellow − 2·unknown, 0, 100)`.
+Labels: ≥ 80 "Risiko rendah", 60–79 "Risiko sedang", 40–59 "Risiko
+tinggi", < 40 "Risiko sangat tinggi". Every deduction (flag + points)
+is listed under the score, and the score is also in the memo summary
+and fact F8, so the LLM may cite it.
+
+**Verifikasi onchain (RPC).** The memo's mint/freeze authority used to
+come from CoinGecko alone. Phase 11 verifies the same fields directly
+from the chain via the public Solana RPC (`getAccountInfo` on the mint
+address, `@solana/web3.js`, no key, 8-second timeout) and shows the
+result in its own section: token program (SPL Token / Token-2022),
+CoinGecko vs chain for each authority, and any Token-2022 extensions
+found. **When chain and CoinGecko disagree, the chain wins** — the
+memo shows the chain's values and raises a red mismatch flag, never
+hiding the difference. When they agree, a green `rpc-verified` flag
+appears. If the RPC fails, the section says "tidak tersedia" with the
+reason and the memo still issues. The RPC call runs in parallel with
+the CoinGecko fetch and is listed in the Sources panel like any other
+call.
+
+**Audit ekstensi Token-2022.** The mint account bytes are parsed
+(82-byte Mint layout + TLV extension region) and risky extensions are
+flagged: permanent delegate 🔴, non-transferable 🔴, default-frozen
+accounts 🔴, transfer hook 🟡, transfer fee 🟡 (max fee in bps shown),
+mint close authority 🟡.
+
+**Kenapa harganya bergerak?** A deterministic explainer for the 24h
+move — no LLM, no guessing. Each line is a template filled with numbers
+the pipeline already fetched: 24h direction + size, turnover (24h
+volume ÷ market cap, or FDV), top-pool buy/sell imbalance, the top
+pool's share of 24h volume, the category peers' median move, and the
+7d/30d trend. Derived numbers (turnover, imbalance, pool share, peer
+median) are registered as derived provenance (D-entries) with their
+formulas. The section ends with the honest limit: "Penjelasan ini
+disusun dari data yang tersedia — korelasi, bukan penyebab pasti.
+Berita dan sentimen tidak diperiksa."
+
 ## How Solana is used
 
 Three layers:
@@ -235,7 +303,11 @@ Three layers:
    the token (`npm run test:phase7`, 54 fixture checks / 56 live).
 3. **Onchain verification (trust):** mint/freeze authority, honeypot status,
    developer holding, and launchpad/graduation state are read from onchain
-   token data, not opinions.
+   token data, not opinions. Phase 11 cross-checks mint/freeze authority
+   directly against the chain (public Solana RPC, `getAccountInfo`) and
+   audits Token-2022 extensions — when the chain disagrees with
+   CoinGecko, the chain wins and the disagreement is shown (see the
+   section above).
 
 ## Built during the hackathon
 

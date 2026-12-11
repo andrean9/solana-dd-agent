@@ -272,6 +272,37 @@
   color: #374151;
 }
 
+/* --- Verdict band (Fase 11) --------------------------------------------- */
+.verdict-band {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  margin: 0.75rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  background: #f9fafb;
+}
+
+.verdict-score {
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.verdict-number {
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+.verdict-max {
+  font-size: 0.9rem;
+  color: #666;
+}
+
+.verdict-text p {
+  margin: 0.25rem 0 0;
+}
+
 .flag-list {
   list-style: none;
   padding: 0;

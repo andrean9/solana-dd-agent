@@ -63,18 +63,18 @@ export class ApiError extends Error {
 export function toApiError(status: number, detail = ''): ApiError {
   const suffix = detail ? `: ${detail}` : ''
   if (status === 401 || status === 403) {
-    return new ApiError('unauthorized', `CoinGecko rejected the request (HTTP ${status})${suffix}`, status)
+    return new ApiError('unauthorized', `CoinGecko menolak permintaan (HTTP ${status})${suffix}`, status)
   }
   if (status === 404) {
-    return new ApiError('not_found', `CoinGecko has no such resource (HTTP 404)${suffix}`, status)
+    return new ApiError('not_found', `CoinGecko tidak punya resource itu (HTTP 404)${suffix}`, status)
   }
   if (status === 429) {
-    return new ApiError('rate_limited', `CoinGecko rate limit hit (HTTP 429)${suffix}`, status)
+    return new ApiError('rate_limited', `Batas rate CoinGecko tercapai (HTTP 429)${suffix}`, status)
   }
   if (status >= 500) {
-    return new ApiError('upstream', `CoinGecko server error (HTTP ${status})${suffix}`, status)
+    return new ApiError('upstream', `Server CoinGecko bermasalah (HTTP ${status})${suffix}`, status)
   }
-  return new ApiError('upstream', `CoinGecko error (HTTP ${status})${suffix}`, status)
+  return new ApiError('upstream', `Kesalahan CoinGecko (HTTP ${status})${suffix}`, status)
 }
 
 export interface FetchOptions {
@@ -120,7 +120,7 @@ export async function fetchJson(
       try {
         return (await res.json()) as unknown
       } catch {
-        throw new ApiError('bad_response', 'CoinGecko answered with non-JSON data')
+        throw new ApiError('bad_response', 'CoinGecko menjawab dengan data non-JSON')
       }
     } catch (err) {
       clearTimeout(timer)
@@ -137,8 +137,8 @@ export async function fetchJson(
       lastError = new ApiError(
         isTimeout ? 'timeout' : 'upstream',
         isTimeout
-          ? `CoinGecko request timed out after ${timeoutMs} ms`
-          : `CoinGecko request failed: ${err instanceof Error ? err.message : 'unknown error'}`,
+          ? `Permintaan CoinGecko kehabisan waktu setelah ${timeoutMs} ms`
+          : `Permintaan CoinGecko gagal: ${err instanceof Error ? err.message : 'kesalahan tidak diketahui'}`,
       )
       if (attempt === 0) {
         continue // one retry on timeout / network failure (cold-start safe)
@@ -146,7 +146,7 @@ export async function fetchJson(
       throw lastError
     }
   }
-  throw lastError ?? new ApiError('upstream', 'CoinGecko request failed')
+  throw lastError ?? new ApiError('upstream', 'Permintaan CoinGecko gagal')
 }
 
 // ---------------------------------------------------------------------------
@@ -594,7 +594,7 @@ export interface CoinGeckoSource {
 function notAvailable(source: string, what: string): ApiError {
   return new ApiError(
     'not_available',
-    `${what} is not available on the ${source} source`,
+    `${what} tidak tersedia di sumber ${source}`,
   )
 }
 
@@ -613,7 +613,7 @@ export class ProAdapter implements CoinGeckoSource {
 
   private requireKey(): string {
     if (!this.key) {
-      throw new ApiError('no_key', 'COINGECKO_API_KEY is not set; Pro adapter needs a key')
+      throw new ApiError('no_key', 'COINGECKO_API_KEY belum diatur; adapter Pro butuh key')
     }
     return this.key
   }

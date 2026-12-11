@@ -19,6 +19,7 @@
 import type { TokenBundle } from './pipeline.ts'
 import type { SellWatchResult } from './sellwatch.ts'
 import { sourceIdsForKey } from './evidence.ts'
+import { compareAuthority, type RpcMintCheck } from './solana.ts'
 
 export type FlagStatus = 'red' | 'yellow' | 'green' | 'neutral' | 'unknown'
 
@@ -67,11 +68,33 @@ function fmtUsd(v: number): string {
 export function computeFlags(
   bundle: TokenBundle,
   sellWatch: SellWatchResult | null,
+  rpcCheck?: RpcMintCheck | null,
 ): RiskFlag[] {
   const flags: RiskFlag[] = []
   const identity = bundle.identity
   const infoSrc = sourceIdFor(bundle, 'info')
   const marketSrc = sourceIdFor(bundle, 'market')
+  // The RPC call is recorded in the memo's source log (api/dd.ts) before
+  // flags are computed, so the RPC flags can cite it like any other call.
+  const rpcSrc = sourceIdFor(bundle, 'rpc')
+
+  // --- Effective authorities: the chain wins (SPEC §3.3, Fase 11). --------
+  // CoinGecko reports "no" (revoked), an address (active) or null
+  // (unknown). When the RPC check succeeded, the chain value replaces
+  // the CoinGecko value for the mint/freeze flags below — including
+  // resolving a CoinGecko "unknown" into a definite answer.
+  const rpcOk = rpcCheck?.status === 'ok'
+  const cgToEff = (cg: string | null): string | null | undefined =>
+    cg === null ? undefined : cg === 'no' ? null : cg
+  const effMint: string | null | undefined = rpcOk
+    ? (rpcCheck?.mintAuthority ?? null)
+    : cgToEff(identity?.mintAuthority ?? null)
+  const effFreeze: string | null | undefined = rpcOk
+    ? (rpcCheck?.freezeAuthority ?? null)
+    : cgToEff(identity?.freezeAuthority ?? null)
+  const authorityOrigin = rpcOk
+    ? 'menurut data onchain (RPC Solana)'
+    : 'menurut CoinGecko'
   // M1's included top pools come from the token-data call, so when no
   // separate /pools call was made the pools data is sourced from it.
   const poolsSrc =
@@ -93,9 +116,10 @@ export function computeFlags(
       ),
     )
   } else {
-    // Mint authority: address = active (red); 'no' = revoked (covered by the
-    // green controls flag below); null = unknown.
-    if (identity.mintAuthority === null) {
+    // Mint authority: address = active (red); null = revoked (covered by
+    // the green controls flag below); undefined = unknown. The value is
+    // the EFFECTIVE one — the chain's when the RPC check succeeded.
+    if (effMint === undefined) {
       flags.push(
         flag(
           'mint-authority',
@@ -107,22 +131,22 @@ export function computeFlags(
           infoSrc,
         ),
       )
-    } else if (identity.mintAuthority !== 'no') {
+    } else if (effMint !== null) {
       flags.push(
         flag(
           'mint-authority',
           'Mint authority masih aktif',
           'red',
-          identity.mintAuthority,
+          effMint,
           'mint_authority = "no"',
-          'Pemegang mint authority masih bisa mencetak token baru. Alamat yang ditampilkan adalah alamat authority menurut data onchain.',
+          `Pemegang mint authority masih bisa mencetak token baru. Alamat yang ditampilkan adalah alamat authority ${authorityOrigin}.`,
           infoSrc,
         ),
       )
     }
 
     // Freeze authority: same shape as mint authority.
-    if (identity.freezeAuthority === null) {
+    if (effFreeze === undefined) {
       flags.push(
         flag(
           'freeze-authority',
@@ -134,15 +158,15 @@ export function computeFlags(
           infoSrc,
         ),
       )
-    } else if (identity.freezeAuthority !== 'no') {
+    } else if (effFreeze !== null) {
       flags.push(
         flag(
           'freeze-authority',
           'Freeze authority masih aktif',
           'red',
-          identity.freezeAuthority,
+          effFreeze,
           'freeze_authority = "no"',
-          'Pemegang freeze authority masih bisa membekukan akun holder token ini.',
+          `Pemegang freeze authority masih bisa membekukan akun holder token ini. Alamat yang ditampilkan adalah alamat authority ${authorityOrigin}.`,
           infoSrc,
         ),
       )
@@ -298,9 +322,10 @@ export function computeFlags(
       )
     }
 
-    // Green: both authorities revoked. Positive label only — NOT a verdict
+    // Green: both authorities revoked (effective values — the chain's
+    // when the RPC check succeeded). Positive label only — NOT a verdict
     // that the token is "safe".
-    if (identity.mintAuthority === 'no' && identity.freezeAuthority === 'no') {
+    if (effMint === null && effFreeze === null) {
       flags.push(
         flag(
           'controls-revoked',
@@ -308,7 +333,9 @@ export function computeFlags(
           'green',
           'mint: tidak ada, freeze: tidak ada',
           'mint_authority = "no" dan freeze_authority = "no"',
-          'Label positif, BUKAN vonis "token aman": tidak membuktikan bebas risiko lain, likuiditas aman, atau holder tidak terkonsentrasi.',
+          rpcOk
+            ? 'Label positif, BUKAN vonis "token aman": otoritas terverifikasi langsung dari chain (RPC Solana); tidak membuktikan bebas risiko lain, likuiditas aman, atau holder tidak terkonsentrasi.'
+            : 'Label positif, BUKAN vonis "token aman": tidak membuktikan bebas risiko lain, likuiditas aman, atau holder tidak terkonsentrasi.',
           infoSrc,
         ),
       )
@@ -337,6 +364,158 @@ export function computeFlags(
           '—',
           'Status verifikasi CoinGecko tidak dilaporkan API.',
           infoSrc,
+        ),
+      )
+    }
+  }
+
+  // --- RPC cross-check + Token-2022 extensions (SPEC §3.3, Fase 11) -----
+  if (rpcCheck !== undefined && rpcCheck !== null) {
+    if (rpcCheck.status === 'ok' && identity) {
+      const mintCmp = compareAuthority(identity.mintAuthority, rpcCheck.mintAuthority)
+      const freezeCmp = compareAuthority(identity.freezeAuthority, rpcCheck.freezeAuthority)
+      const fmtAuth = (v: string | null | undefined): string =>
+        v === undefined ? 'tidak dilaporkan' : v === null ? 'dicabut' : v
+      if (mintCmp.match === false) {
+        flags.push(
+          flag(
+            'rpc-mint-mismatch',
+            'Mint authority di chain berbeda dari CoinGecko',
+            'red',
+            `CoinGecko: ${fmtAuth(mintCmp.cg)}; chain: ${fmtAuth(mintCmp.chain)}`,
+            'chain = CoinGecko',
+            'Chain dipakai sebagai sumber kebenaran — otoritas yang ditampilkan di memo adalah versi chain. Perbedaan ini bisa berarti data CoinGecko kedaluwarsa atau token berubah setelah data diambil.',
+            rpcSrc,
+          ),
+        )
+      }
+      if (freezeCmp.match === false) {
+        flags.push(
+          flag(
+            'rpc-freeze-mismatch',
+            'Freeze authority di chain berbeda dari CoinGecko',
+            'red',
+            `CoinGecko: ${fmtAuth(freezeCmp.cg)}; chain: ${fmtAuth(freezeCmp.chain)}`,
+            'chain = CoinGecko',
+            'Chain dipakai sebagai sumber kebenaran — otoritas yang ditampilkan di memo adalah versi chain. Perbedaan ini bisa berarti data CoinGecko kedaluwarsa atau token berubah setelah data diambil.',
+            rpcSrc,
+          ),
+        )
+      }
+      if (mintCmp.match === true && freezeCmp.match === true) {
+        flags.push(
+          flag(
+            'rpc-verified',
+            'Otoritas terverifikasi via RPC Solana',
+            'green',
+            'mint + freeze sesuai CoinGecko',
+            'chain = CoinGecko',
+            'Mint dan freeze authority yang dilaporkan CoinGecko cocok dengan data akun mint di chain.',
+            rpcSrc,
+          ),
+        )
+      }
+      for (const ext of rpcCheck.extensions) {
+        if (ext.type === 12) {
+          const delegate =
+            (ext.detail?.delegate as string | undefined) ?? 'tidak diketahui'
+          flags.push(
+            flag(
+              'token2022-permanent-delegate',
+              'Permanent delegate aktif (Token-2022)',
+              'red',
+              delegate,
+              'tidak ada permanent delegate',
+              'Permanent delegate bisa memindahkan atau membakar token dari dompet holder mana pun, dan tidak bisa dicabut selama mint ada.',
+              rpcSrc,
+            ),
+          )
+        } else if (ext.type === 14) {
+          const program =
+            (ext.detail?.programId as string | undefined) ?? 'tidak diketahui'
+          flags.push(
+            flag(
+              'token2022-transfer-hook',
+              'Transfer hook aktif (Token-2022)',
+              'yellow',
+              program,
+              'tidak ada transfer hook',
+              'Setiap transfer memanggil program hook ini — program itu bisa menolak transfer, termasuk penjualan.',
+              rpcSrc,
+            ),
+          )
+        } else if (ext.type === 1) {
+          const maxBps =
+            typeof ext.detail?.maxFeeBps === 'number'
+              ? ext.detail.maxFeeBps
+              : null
+          flags.push(
+            flag(
+              'token2022-transfer-fee',
+              'Transfer fee aktif (Token-2022)',
+              'yellow',
+              maxBps !== null
+                ? `fee maks ${maxBps.toLocaleString('id-ID')} bps (${(maxBps / 100).toLocaleString('id-ID', { maximumFractionDigits: 2 })}%)`
+                : 'fee aktif (besaran tidak terbaca)',
+              'tidak ada transfer fee',
+              'Setiap transfer dipotong fee sampai batas itu; fee authority bisa mengubah tarif di dalam batas.',
+              rpcSrc,
+            ),
+          )
+        } else if (ext.type === 9) {
+          flags.push(
+            flag(
+              'token2022-non-transferable',
+              'Token tidak dapat ditransfer (Token-2022)',
+              'red',
+              'non-transferable',
+              'token dapat ditransfer',
+              'Token dari mint ini tidak bisa dipindahkan antar-dompet — penjualan di DEX tidak dimungkinkan.',
+              rpcSrc,
+            ),
+          )
+        } else if (
+          ext.type === 6 &&
+          (ext.detail?.state as string | undefined) === 'frozen'
+        ) {
+          flags.push(
+            flag(
+              'token2022-default-frozen',
+              'Akun baru berstatus frozen (Token-2022)',
+              'red',
+              'default account state: frozen',
+              'default account state bukan frozen',
+              'Akun token baru dari mint ini mulai dalam keadaan frozen — holder tidak bisa transfer sampai akunnya dicairkan.',
+              rpcSrc,
+            ),
+          )
+        } else if (ext.type === 3) {
+          const authority =
+            (ext.detail?.authority as string | undefined) ?? 'tidak diketahui'
+          flags.push(
+            flag(
+              'token2022-mint-close',
+              'Mint close authority aktif (Token-2022)',
+              'yellow',
+              authority,
+              'tidak ada mint close authority',
+              'Pemegang mint close authority bisa menutup akun mint (bukan akun holder) — risikonya kecil untuk holder, tetapi tetap dicatat.',
+              rpcSrc,
+            ),
+          )
+        }
+      }
+    } else if (rpcCheck.status !== 'ok') {
+      flags.push(
+        flag(
+          'rpc-check',
+          'Verifikasi onchain (RPC): tidak tersedia',
+          'unknown',
+          'tidak tersedia',
+          '—',
+          rpcCheck.reason ??
+            'Pemeriksaan onchain tidak dapat dilakukan — otoritas yang ditampilkan berasal dari CoinGecko saja, tanpa cross-check chain.',
+          rpcSrc,
         ),
       )
     }

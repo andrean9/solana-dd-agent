@@ -429,7 +429,7 @@ async function main() {
   // --- Memo rendering ----------------------------------------------------------
   console.log('\n[11] Memo rendering (fixture bundle)')
   const memo = renderMemo(bundle, flags, big)
-  check('memo has 6 sections', memo.sections.length === 6)
+  check('memo has 8 sections', memo.sections.length === 8)
   check('summary mentions red flag count', memo.summary.includes(`${flags.filter((f) => f.status === 'red').length} bendera merah`))
   check('summary mentions Sell Watch', memo.summary.includes('Sell Watch'))
   check('memo carries the fresh snapshot', memo.snapshot !== null)
@@ -451,11 +451,11 @@ async function main() {
 
   // --- handleDd end-to-end (fixture sources) ---------------------------------
   console.log('\n[12] handleDd end-to-end (fixture sources)')
-  const ddOk = await handleDd({ query: MINT }, fixtureSources())
+  const ddOk = await handleDd({ query: MINT }, fixtureSources(), undefined, null)
   check('handleDd returns ok for a mint', ddOk.ok === true)
   if (ddOk.ok) {
     check('memo token mint matches', ddOk.memo.token.mint === MINT)
-    check('memo has sections', ddOk.memo.sections.length === 6)
+    check('memo has sections', ddOk.memo.sections.length === 8)
     // Fase 8 QA (regression): 24h high/low must come from the NEWEST
     // candle (fixture 2026-12-11: high $0,195442 / low $0,187453), not
     // the oldest (2026-11-12: $0,268628 / $0,251736). The API returns
@@ -465,11 +465,11 @@ async function main() {
     check('24h high is the newest candle high', high24?.value === '$0,195442')
     check('24h low is the newest candle low', low24?.value === '$0,187453')
   }
-  const ddBad = await handleDd({ query: 'definitely-not-a-token-xyz' }, fixtureSources())
+  const ddBad = await handleDd({ query: 'definitely-not-a-token-xyz' }, fixtureSources(), undefined, null)
   check('handleDd returns not_found for garbage', ddBad.ok === false)
   // Fase 8 QA: invalid input is a client error (invalid_input → HTTP 400),
   // not a server failure.
-  const ddInvalid = await handleDd({ query: '!!!' }, fixtureSources())
+  const ddInvalid = await handleDd({ query: '!!!' }, fixtureSources(), undefined, null)
   check(
     'handleDd returns invalid_input for bad format',
     ddInvalid.ok === false && ddInvalid.error === 'invalid_input',

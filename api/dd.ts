@@ -44,11 +44,17 @@ import { resolveToken, type ResolvedCandidate } from './resolve.ts'
 import { fetchTokenBundle, type TokenBundle } from './pipeline.ts'
 import { createSources, type SourceSet } from './coingecko.ts'
 import { ValidationError } from './security.ts'
-import { SourceLog } from './evidence.ts'
+import { SourceLog, type RecordCallResult } from './evidence.ts'
 import { validateSnapshot } from './snapshot.ts'
 import { diffSellWatch, type SellWatchResult } from './sellwatch.ts'
 import { computeFlags } from './flags.ts'
 import { renderMemo, type MemoDocument } from './memo.ts'
+import {
+  checkMintOnChain,
+  SOLANA_RPC_URL,
+  type RpcConnection,
+  type RpcMintCheck,
+} from './solana.ts'
 import {
   createGeminiClientFromEnv,
   synthesizeAnalysis,
@@ -133,11 +139,17 @@ function cacheKey(mint: string, prevSnapshotTime: string | null, lightweight: bo
  * `llm` is injectable for tests: `undefined` (default) builds the
  * Gemini client from env (template mode when no key is set); `null`
  * forces template mode; a client object is used as-is.
+ * `rpc` is injectable for tests (SPEC §3.3, Fase 11): `undefined`
+ * (default) uses the real public Solana RPC; `null` skips the
+ * onchain check (offline fixture tests); a connection object is used
+ * as-is. The check runs in parallel with the bundle fetch and never
+ * blocks the memo — on failure the RPC section is "tidak tersedia".
  */
 export async function handleDd(
   body: DdRequestBody,
   sources: SourceSet = createSources(),
   llm?: LlmClient | null,
+  rpc?: RpcConnection | null,
 ): Promise<DdResult> {
   const query = typeof body.query === 'string' ? body.query : ''
 
@@ -194,6 +206,44 @@ export async function handleDd(
     return { ok: true, memo: cached.memo }
   }
 
+  // RPC cross-check (SPEC §3.3, Fase 11): started in parallel with the
+  // CoinGecko bundle fetch — the chain verifies the same mint/freeze
+  // authorities CoinGecko reports. `rpc === undefined` (default) uses
+  // the real public Solana RPC; `null` skips the check (offline fixture
+  // tests); a connection object is used as-is (tests). The check never
+  // blocks the memo: on failure the RPC section is "tidak tersedia".
+  const rpcEndpoint = `POST ${SOLANA_RPC_URL} (getAccountInfo)`
+  const rpcPromise: Promise<RecordCallResult<RpcMintCheck>> =
+    rpc === null
+      ? Promise.resolve({
+          ok: true as const,
+          value: {
+            status: 'unavailable' as const,
+            reason: 'Pemeriksaan onchain tidak dijalankan dalam mode ini.',
+            program: null,
+            mintAuthority: null,
+            freezeAuthority: null,
+            extensions: [],
+            fetchedAt: new Date().toISOString(),
+          },
+          id: sourceLog.record('rpc', rpcEndpoint, 'error', {
+            rawSnippet: { skipped: true },
+          }),
+        })
+      : sourceLog.recordCall(
+          'rpc',
+          rpcEndpoint,
+          () => checkMintOnChain(mint, rpc ?? undefined),
+          (v) => ({
+            rawSnippet: {
+              program: v.program,
+              mint_authority: v.mintAuthority,
+              freeze_authority: v.freezeAuthority,
+              extensions: v.extensions.length,
+            },
+          }),
+        )
+
   let bundle: TokenBundle
   try {
     bundle = await fetchTokenBundle(resolved, sources, sourceLog)
@@ -246,8 +296,24 @@ export async function handleDd(
   bundle.sources = sourceLog.entries
   sellWatch = diffSellWatch(prevSnapshot, bundle, trades)
 
-  const flags = computeFlags(bundle, sellWatch)
-  const memo = renderMemo(bundle, flags, sellWatch)
+  // Await the RPC check (it ran in parallel with the bundle fetch) and
+  // refresh the source list again so the RPC call is in the panel too.
+  const rpcRes = await rpcPromise
+  const rpcCheck: RpcMintCheck = rpcRes.ok
+    ? rpcRes.value
+    : {
+        status: 'failed',
+        reason: publicErrorMessage(rpcRes.error),
+        program: null,
+        mintAuthority: null,
+        freezeAuthority: null,
+        extensions: [],
+        fetchedAt: new Date().toISOString(),
+      }
+  bundle.sources = sourceLog.entries
+
+  const flags = computeFlags(bundle, sellWatch, rpcCheck)
+  const memo = renderMemo(bundle, flags, sellWatch, rpcCheck)
 
   // LLM synthesis (SPEC §5.2, Fase 6): exactly one Gemini call per
   // memo; template fallback on any failure. Never throws — the memo

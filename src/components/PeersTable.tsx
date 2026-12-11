@@ -41,7 +41,7 @@ export function PeersTable({
             <tr>
               <th>Token</th>
               <th>Harga</th>
-              <th>Market Cap</th>
+              <th>Kapitalisasi Pasar</th>
               <th>24 jam</th>
             </tr>
           </thead>

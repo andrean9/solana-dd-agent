@@ -5,7 +5,7 @@
  * fixed wording, numbers straight from the bundle. The LLM (Fase 6) only
  * writes the "Analisis Agen" section later — nothing else.
  *
- * Structure (SPEC §5.2.1): 6 sections + summary + sources. The final
+ * Structure (SPEC §5.2.1): 8 sections + summary + sources. The final
  * summary (§5.2.4) is a fixed template; ONLY the counts and the list of
  * triggered flags vary. A source [S#] is always attached to each key fact.
  * If a section's data is missing, the section is rendered as "tidak
@@ -21,6 +21,9 @@ import {
   type DerivedProvenance,
   type SourceEntry,
 } from './evidence.ts'
+import { computeVerdict, type MemoVerdict } from './verdict.ts'
+import { explainMove, type MoveExplanation } from './move.ts'
+import type { RpcMintCheck } from './solana.ts'
 
 export interface MemoSource {
   id: string
@@ -157,6 +160,18 @@ export interface MemoDocument {
     reserveUsd: number | null
     redFlags: number
   }
+  /**
+   * Verdict headline (SPEC §5.3.1, Fase 11): one 0–100 score computed
+   * from the flags above (red −20, yellow −5, unknown −2). The weights
+   * are published in SPEC + README; the deduction list makes the score
+   * auditable against the Flags panel.
+   */
+  verdict: MemoVerdict
+  /** "Why did it move?" explainer (SPEC §2.9, Fase 11). Null only when
+   * renderMemo was called without it (never in production). */
+  move: MoveExplanation | null
+  /** Raw RPC cross-check result (SPEC §3.3, Fase 11) for the UI. */
+  rpcCheck: RpcMintCheck | null
 }
 
 function pct(v: number): string {
@@ -201,6 +216,7 @@ export function renderMemo(
   bundle: TokenBundle,
   flags: RiskFlag[],
   sellWatch: SellWatchResult | null,
+  rpcCheck: RpcMintCheck | null = null,
 ): MemoDocument {
   const facts: MemoDocument['facts'] = {}
   const sources = memoSources(bundle)
@@ -312,6 +328,45 @@ export function renderMemo(
     }
   }
 
+  // --- Verdict + move (Fase 11) --------------------------------------------
+  // Computed from the flags/bundle above so the facts and sections below
+  // can cite them. The verdict derives from the flags; the move explainer
+  // derives from the fetched market/pool/peer data — both deterministic.
+  const verdict = computeVerdict(flags)
+  const move = explainMove(bundle)
+  if (move.turnoverPct !== null) {
+    der(
+      'Perputaran volume 24 jam',
+      'volume 24j ÷ market cap (atau FDV bila market cap tidak ada) × 100%',
+      `${pct(move.turnoverPct)}`,
+      marketSrc,
+    )
+  }
+  if (move.buySellImbalancePct !== null) {
+    der(
+      'Selisih beli/jual pool teratas',
+      '|beli − jual| ÷ (beli + jual) × 100% (transaksi 24j pool teratas)',
+      `${pct(Math.abs(move.buySellImbalancePct))}`,
+      poolsSrc,
+    )
+  }
+  if (move.topPoolSharePct !== null) {
+    der(
+      'Pangsa volume pool teratas',
+      'volume 24j pool teratas ÷ volume 24j token × 100%',
+      `${pct(move.topPoolSharePct)}`,
+      poolsSrc,
+    )
+  }
+  if (move.peerMedianChangePct !== null) {
+    der(
+      'Median perubahan 24j pembanding',
+      'median perubahan 24j pembanding se-kategori',
+      `${move.peerMedianChangePct >= 0 ? '+' : ''}${pct(move.peerMedianChangePct)}`,
+      marketsSrc,
+    )
+  }
+
   // --- Facts (each with a source id) ----------------------------------------
   fact('F1-price', priceUsd !== null ? `$${priceUsd.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 6 })}` : 'tidak tersedia', marketSrc)
   fact('F2-fdv', fdvUsd !== null ? usd(fdvUsd) : 'tidak tersedia', marketSrc)
@@ -320,6 +375,23 @@ export function renderMemo(
   fact('F5-top10', identity?.holdersDistribution.top10 !== null && identity?.holdersDistribution.top10 !== undefined ? pct(identity.holdersDistribution.top10) : 'tidak tersedia', coinSrc)
   fact('F6-reserve', bundle.pools[0]?.reserveUsd !== null && bundle.pools[0]?.reserveUsd !== undefined ? usd(bundle.pools[0].reserveUsd) : 'tidak tersedia', poolsSrc)
   fact('F7-volume24h', market?.volume24hUsd !== null && market?.volume24hUsd !== undefined ? usd(market.volume24hUsd) : 'tidak tersedia', marketSrc)
+  // F8 verdict: a computed number, so its sources are the sources of the
+  // flags it is computed from (the deduction list in the verdict).
+  fact(
+    'F8-verdict',
+    `Skor due-diligence ${verdict.score}/100 (${verdict.label})`,
+    [...new Set(flags.flatMap((f) => f.sourceIds))],
+  )
+  // F9 move: the 24h change the explainer is built on.
+  fact(
+    'F9-move',
+    move.change24hPct !== null
+      ? `Harga ${move.direction ?? 'datar'} ${pct(Math.abs(move.change24hPct))} dalam 24 jam`
+      : 'tidak tersedia',
+    move.change24hPct !== null
+      ? (bundle.coin?.change24hPct !== null && bundle.coin?.change24hPct !== undefined ? coinDataSrc : poolsSrc)
+      : [],
+  )
 
   // --- Section 1: Identitas -------------------------------------------------
   const idSection: MemoSection = identity
@@ -472,6 +544,87 @@ export function renderMemo(
           body: 'Pembanding se-kategori tidak tersedia.',
         }
 
+  // --- Section 7: Verifikasi Onchain (RPC) (Fase 11) ------------------------
+  const rpcSrc = srcIdsFor('rpc')
+  const fmtCgAuth = (v: string | null | undefined): string =>
+    v === undefined || v === null
+      ? 'tidak dilaporkan'
+      : v === 'no'
+        ? 'dicabut'
+        : v
+  const fmtChainAuth = (v: string | null): string =>
+    v === null ? 'dicabut' : v
+  const extSummary = (ext: {
+    type: number
+    name: string
+    detail: Record<string, unknown> | null
+  }): string => {
+    if (ext.type === 1 && typeof ext.detail?.maxFeeBps === 'number') {
+      return `${ext.name}: fee maks ${ext.detail.maxFeeBps.toLocaleString('id-ID')} bps (${(ext.detail.maxFeeBps / 100).toLocaleString('id-ID', { maximumFractionDigits: 2 })}%)`
+    }
+    if (ext.type === 14 && typeof ext.detail?.programId === 'string') {
+      return `${ext.name}: program ${ext.detail.programId}`
+    }
+    if (ext.type === 12 && typeof ext.detail?.delegate === 'string') {
+      return `${ext.name}: delegate ${ext.detail.delegate}`
+    }
+    if (ext.type === 3 && typeof ext.detail?.authority === 'string') {
+      return `${ext.name}: authority ${ext.detail.authority}`
+    }
+    if (ext.type === 6 && typeof ext.detail?.state === 'string') {
+      return `${ext.name}: state ${ext.detail.state}`
+    }
+    if (ext.type === 9) return `${ext.name}: token tidak dapat ditransfer`
+    return `${ext.name}: terdeteksi`
+  }
+  const rpcSection: MemoSection =
+    rpcCheck === null
+      ? {
+          title: 'Verifikasi Onchain (RPC)',
+          status: 'unavailable',
+          reason: 'Pemeriksaan onchain tidak dijalankan.',
+          body: 'Verifikasi onchain tidak dijalankan.',
+        }
+      : rpcCheck.status === 'ok'
+        ? {
+            title: 'Verifikasi Onchain (RPC)',
+            status: 'ok',
+            reason: null,
+            body: [
+              `Program token: ${rpcCheck.program === 'token-2022' ? 'Token-2022' : 'SPL Token'} ${srcRef(rpcSrc)}`,
+              `Mint authority — CoinGecko: ${fmtCgAuth(identity?.mintAuthority ?? null)}; chain: ${fmtChainAuth(rpcCheck.mintAuthority)} ${srcRef(rpcSrc)}`,
+              `Freeze authority — CoinGecko: ${fmtCgAuth(identity?.freezeAuthority ?? null)}; chain: ${fmtChainAuth(rpcCheck.freezeAuthority)} ${srcRef(rpcSrc)}`,
+              rpcCheck.extensions.length > 0
+                ? `Ekstensi Token-2022:\n${rpcCheck.extensions.map((e) => `- ${extSummary(e)} ${srcRef(rpcSrc)}`).join('\n')}`
+                : `Ekstensi Token-2022: tidak ada yang terdeteksi. ${srcRef(rpcSrc)}`,
+            ].join('\n'),
+          }
+        : {
+            title: 'Verifikasi Onchain (RPC)',
+            status: rpcCheck.status,
+            reason: rpcCheck.reason ?? 'Verifikasi onchain tidak tersedia.',
+            body: `Verifikasi onchain tidak tersedia — ${rpcCheck.reason ?? 'alasan tidak diketahui.'} Otoritas yang ditampilkan berasal dari CoinGecko saja, tanpa cross-check chain.`,
+          }
+
+  // --- Section 8: Kenapa Harganya Bergerak? (Fase 11) ------------------------
+  const moveSection: MemoSection =
+    move.status === 'ok'
+      ? {
+          title: 'Kenapa Harganya Bergerak?',
+          status: 'ok',
+          reason: null,
+          body: move.lines
+            .map((l) => `${l.text}${srcRef(l.sourceIds)}`)
+            .join('\n'),
+        }
+      : {
+          title: 'Kenapa Harganya Bergerak?',
+          status: 'unavailable',
+          reason:
+            move.reason ?? 'Pergerakan harga tidak dapat dijelaskan.',
+          body: 'Pergerakan harga tidak dapat dijelaskan — perubahan harga 24 jam tidak tersedia.',
+        }
+
   const sections = [
     idSection,
     histSection,
@@ -479,6 +632,8 @@ export function renderMemo(
     holdersSection,
     secSection,
     peersSection,
+    rpcSection,
+    moveSection,
   ]
 
   // --- Sell Watch block ------------------------------------------------------
@@ -519,8 +674,13 @@ export function renderMemo(
         : sellWatch && sellWatch.status === 'unavailable'
           ? 'Sell Watch: data top holder tidak tersedia, penjualan tidak dapat dipantau.'
           : 'Sell Watch: tidak ada penjualan terdeteksi.'
+  // The verdict is computed from the flags, so its summary sentence cites
+  // the union of the flag sources (keeps the "every numbered sentence
+  // carries a citation" rule from Fase 4).
+  const verdictSrc = [...new Set(flags.flatMap((f) => f.sourceIds))]
   const summary = [
     `Token ${name ?? ticker ?? bundle.mint} (${ticker ?? '—'}) seharga ${facts['F1-price'].value} dengan FDV ${facts['F2-fdv'].value} ${srcRef(marketSrc)}.`,
+    `Skor due-diligence: ${verdict.score}/100 (${verdict.label})${verdictSrc.length > 0 ? ` ${srcRef(verdictSrc)}` : ''}. ${verdict.verdict}`,
     `Ditemukan ${reds.length} bendera merah${redNames.length > 0 ? `: ${redNames.join('; ')}` : ''}.`,
     `Ditemukan ${yellows.length} bendera kuning${yellowNames.length > 0 ? `: ${yellowNames.join('; ')}` : ''}.`,
     unknownNames.length > 0
@@ -582,6 +742,10 @@ export function renderMemo(
       reserveUsd: bundle.pools[0]?.reserveUsd ?? null,
       redFlags: reds.length,
     },
+    // Verdict headline + move explainer + raw RPC check (Fase 11).
+    verdict,
+    move,
+    rpcCheck,
   }
 }
 

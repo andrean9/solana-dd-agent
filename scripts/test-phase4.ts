@@ -332,6 +332,8 @@ async function main() {
   const ddOk = await handleDd(
     { query: MINT, previousSnapshot: snapshot },
     fixtureSources(),
+    undefined,
+    null,
   )
   check('handleDd returns ok with a previous snapshot', ddOk.ok === true)
   if (!ddOk.ok) {
@@ -460,7 +462,7 @@ async function main() {
   console.log('\n[6] H1 failure simulation (one endpoint down)')
   clearDdCache()
   clearCategoriesCache()
-  const ddNoHolders = await handleDd({ query: MINT }, failingHoldersSources())
+  const ddNoHolders = await handleDd({ query: MINT }, failingHoldersSources(), undefined, null)
   check('memo still issues when H1 fails', ddNoHolders.ok === true)
   if (ddNoHolders.ok) {
     const m2 = ddNoHolders.memo

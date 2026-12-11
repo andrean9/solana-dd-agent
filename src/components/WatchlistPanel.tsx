@@ -184,13 +184,13 @@ function WatchlistPanel(props: WatchlistPanelProps) {
         </>
       )}
 
-      <h3>Riwayat Alert</h3>
+      <h3>Riwayat Peringatan</h3>
       {alerts.length === 0 ? (
         <p className="muted">
-          Belum ada alert. Alert muncul di sini bila ada penjualan top
+          Belum ada peringatan. Peringatan muncul di sini bila ada penjualan top
           holder, harga bergerak ≥ 5%, pool reserve berubah ≥ 10%, atau
           bendera merah bertambah — dan hanya bila memang terjadi perubahan
-          (tidak ada alert palsu saat tidak ada yang berubah).
+          (tidak ada peringatan palsu saat tidak ada yang berubah).
         </p>
       ) : (
         <>

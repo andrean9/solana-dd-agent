@@ -236,7 +236,7 @@ async function main() {
   console.log('\n[fixture] handleDd memos (fixture sources)')
   clearDdCache()
   const sources = fixtureSources()
-  const memo1Res = await handleDd({ query: MINT }, sources, null)
+  const memo1Res = await handleDd({ query: MINT }, sources, null, null)
   check('memo1 (no previous snapshot) returns ok', memo1Res.ok === true)
   if (!memo1Res.ok) {
     console.log(`\n${passed} passed, ${failed} failed — ${failures.join(', ')}`)
@@ -259,6 +259,7 @@ async function main() {
     { query: MINT, previousSnapshot: prevScaled },
     sources,
     null,
+    null,
   )
   check('memo2 (scaled previous snapshot) returns ok', memo2Res.ok === true)
   if (!memo2Res.ok) {
@@ -273,6 +274,7 @@ async function main() {
   const memoSameRes = await handleDd(
     { query: MINT, previousSnapshot: memo1.snapshot },
     sources,
+    null,
     null,
   )
   check('memoSame (identical snapshot) returns ok', memoSameRes.ok === true)
@@ -376,14 +378,15 @@ async function main() {
     { query: MINT, lightweight: true },
     sources,
     null,
+    null,
   )
   check('lightweight memo returns ok', lightRes.ok === true)
   if (lightRes.ok) {
     check('lightweight memo has analysis null', lightRes.memo.analysis === null)
     check('lightweight memo still has a price', lightRes.memo.watch.priceUsd !== null)
-    check('lightweight memo still has sections', lightRes.memo.sections.length === 6)
+    check('lightweight memo still has sections', lightRes.memo.sections.length === 8)
   }
-  const fullRes = await handleDd({ query: MINT }, sources, null)
+  const fullRes = await handleDd({ query: MINT }, sources, null, null)
   check('full memo after lightweight returns ok', fullRes.ok === true)
   if (fullRes.ok) {
     check(
@@ -392,8 +395,8 @@ async function main() {
     )
   }
   clearDdCache()
-  const fullFirst = await handleDd({ query: MINT }, sources, null)
-  const lightAfter = await handleDd({ query: MINT, lightweight: true }, sources, null)
+  const fullFirst = await handleDd({ query: MINT }, sources, null, null)
+  const lightAfter = await handleDd({ query: MINT, lightweight: true }, sources, null, null)
   check('full-then-lightweight both return ok', fullFirst.ok === true && lightAfter.ok === true)
   if (lightAfter.ok) {
     check(

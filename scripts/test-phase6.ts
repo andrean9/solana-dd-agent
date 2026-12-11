@@ -179,7 +179,7 @@ function citationsOf(text: string): string[] {
 
 async function fixtureMemo(): Promise<MemoDocument> {
   clearDdCache()
-  const dd = await handleDd({ query: MINT }, fixtureSources(), null)
+  const dd = await handleDd({ query: MINT }, fixtureSources(), null, null)
   if (!dd.ok) throw new Error(`fixture handleDd failed: ${dd.reason}`)
   return dd.memo
 }
@@ -361,7 +361,7 @@ async function main() {
   console.log('\n[9] One LLM call per memo (end-to-end handleDd)')
   clearDdCache()
   const counted = stubClient(validReply)
-  const ddOne = await handleDd({ query: MINT }, fixtureSources(), counted.client)
+  const ddOne = await handleDd({ query: MINT }, fixtureSources(), counted.client, null)
   check('handleDd ok with stub LLM', ddOne.ok === true)
   if (ddOne.ok) {
     check('generate() called exactly once', counted.calls() === 1, `calls=${counted.calls()}`)
@@ -385,7 +385,7 @@ async function main() {
     )
   }
   clearDdCache()
-  const ddTemplate = await handleDd({ query: MINT }, fixtureSources(), null)
+  const ddTemplate = await handleDd({ query: MINT }, fixtureSources(), null, null)
   check(
     'handleDd with null client → template analysis',
     ddTemplate.ok === true && ddTemplate.memo.analysis?.source === 'template',

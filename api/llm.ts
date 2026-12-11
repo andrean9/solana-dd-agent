@@ -155,6 +155,11 @@ export function buildFacts(memo: MemoDocument): Fact[] {
   add('Top-10 holder', f['F5-top10']?.value ?? 'tidak tersedia', src('F5-top10'))
   add('Reserve pool teratas', f['F6-reserve']?.value ?? 'tidak tersedia', src('F6-reserve'))
   add('Volume 24 jam', f['F7-volume24h']?.value ?? 'tidak tersedia', src('F7-volume24h'))
+  // Fase 11: the verdict score and the 24h move (F8/F9) license the
+  // numbers the summary's verdict sentence uses — without them the
+  // validator would strip that sentence from the template narrative.
+  add('Skor due-diligence', f['F8-verdict']?.value ?? 'tidak tersedia', src('F8-verdict'))
+  add('Pergerakan harga 24 jam', f['F9-move']?.value ?? 'tidak tersedia', src('F9-move'))
   // Derived entries (agent-computed, with their own D-ids in the memo).
   for (const d of memo.derived) {
     add(d.label, d.value, d.sourceIds)
@@ -312,8 +317,13 @@ export function validateAnalysisText(
   for (const sentence of splitSentences(cleaned)) {
     // Probe without ANY citation token: a valid "[S12]" must never be
     // read as the number 12. The kept sentence still carries its
-    // (valid) citations — only the probe is stripped.
-    const probe = sentence.replace(/\[[SD]\d+\]/g, ' ')
+    // (valid) citations — only the probe is stripped. Combined
+    // citations ("[S1, S2]") use the same form the Fase 4 citation
+    // check accepts, so the probe strips those too.
+    const probe = sentence.replace(
+      /\[[SD]\d+(?:\s*,\s*[SD]?\d+)*\]/g,
+      ' ',
+    )
     const nums = extractNumbers(probe)
     if (nums.every((n) => numberAllowed(n, allowed))) {
       kept.push(sentence)
