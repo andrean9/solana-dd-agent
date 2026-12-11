@@ -37,8 +37,10 @@
     "test:phase5": "tsx scripts/test-phase5.tsx",
     "test:phase6": "tsx scripts/test-phase6.ts",
     "test:phase7": "tsx scripts/test-phase7.tsx",
-  "test:phase10": "tsx scripts/test-phase10.tsx",
-    "test:phase11": "tsx scripts/test-phase11.tsx"
+    "test:phase10": "tsx scripts/test-phase10.tsx",
+    "test:phase11": "tsx scripts/test-phase11.tsx",
+    "test:phase12": "tsx scripts/test-phase12.tsx",
+    "watch:check": "tsx scripts/watch-check.ts"
   },
   "type": "module",
   "version": "0.0.0"

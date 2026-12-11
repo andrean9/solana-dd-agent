@@ -293,6 +293,7 @@ function emptyPanelProps() {
     tokens: [] as WatchedToken[],
     checks: {} as Record<string, WatchCheckRecord>,
     alerts: [] as WatchAlert[],
+    scheduled: null,
     checking: false,
     checkStatus: {},
     checkError: null,

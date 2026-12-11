@@ -5,7 +5,7 @@ memo where **every number links back to its data source**. Built for the
 [Long Tail hackathon](https://superteam.fun/earn/hackathon/long-tail) (CoinGecko API ×
 Superteam), track **AI Agents**.
 
-> **Status: Phase 10 + 11 done — mode otonom + penutup rank 1.**
+> **Status: Phase 10 + 11 + 12 done — mode otonom + penutup rank 1 + otonomi beneran.**
 > The memo renders in the browser with clickable `[n]` citations, a Sources
 > panel, Sell Watch, LLM "Analisis Agen" (Gemini, validated per sentence),
 > and read-only wallet connect (Phantom/Solflare, no signing) with a
@@ -16,9 +16,13 @@ Superteam), track **AI Agents**.
 > due-diligence score computed from the flags (weights published below),
 > an onchain RPC cross-check of mint/freeze authority + a Token-2022
 > extension audit, and a deterministic "why did it move?" explainer.
-> The memo now has eight sections. Phase 8 verified the whole suite from
-> scratch (fixture + live), fixed two real bugs found by visual QA (see
-> below), and took the screenshots in `docs/screenshots/`.
+> The memo now has eight sections. Phase 12 added real autonomy: a
+> scheduled GitHub Action checks the shared demo watchlist (JUP + bob)
+> every hour and writes alerts the app shows as "Peringatan terjadwal
+> server" — the repo is public, so Actions minutes are free. Phase 8
+> verified the whole suite from scratch (fixture + live), fixed two real
+> bugs found by visual QA (see below), and took the screenshots in
+> `docs/screenshots/`.
 > Next: Phase 9 (deploy final, video, submit — needs the owner's separate
 > go-ahead). Submission deadline:
 > **16 Dec 2026, 06:59 WIB** (15 Dec 2026, 23:59 UTC).
@@ -196,7 +200,12 @@ missing value is shown as "tidak tersedia".
   move?", MemoView SSR with the verdict band, language polish).
   Live-verified 12 Dec 2026: JUP RPC `ok` (SPL Token, mint/freeze revoked,
   chain agrees with CoinGecko), bob RPC `ok` (Token-2022, no extensions).
-  Total suite: 458 fixture checks + 454 live checks verified this round
+- **Tests (phase 12):** `npm run test:phase12` (55 fixture + 66 live
+  checks: demo watchlist file, committed state, alerts file, alert
+  derivation on server state, scheduled-file parser, workflow file,
+  WatchlistPanel SSR with the scheduled section, live `runWatchCheck`
+  against the real keyless APIs).
+  Total suite: 513 fixture checks + 520 live checks verified this round
   (phase 6's 44 live checks are pending — the Gemini API timed out from
   this machine during the run; the product does not depend on it, the
   template fallback covers it).
@@ -220,17 +229,27 @@ asked for it. The Watchlist (phase 10, SPEC §2.5.2) closes that gap:
   ≥ 10%, or the red-flag count going up. No change → no alert.
   Every alert links back to the memo (`?token=<mint>`).
 
-**Honest scope:** checks run while the app is open in this browser.
-There is no server-side scheduled check in v1 — the panel says so
-plainly. We investigated it and decided against it: Vercel Cron Jobs
-on Hobby run at most once a day (a more frequent expression fails the
-deployment), and, more decisively, each user's watchlist lives in
-their own browser's localStorage — the server does not know what to
-check, and there is no free persistent shared store on the current
-stack. A cron with nowhere to store and nothing to deliver would be
-theater. The documented future path (SPEC §2.5.2) is a server-side
-watchlist store (e.g. Vercel KV) + a schedule + an optional webhook
-(`WATCHLIST_WEBHOOK_URL`, never committed).
+**Honest scope:** the per-browser checks run while the app is open in
+this browser. Since phase 12 there IS a server-side scheduled check as
+well — but only for the shared demo watchlist (JUP + bob): a GitHub
+Action (`.github/workflows/watch-check.yml`) checks it every hour
+(`0 * * * *`, plus manual `workflow_dispatch`), diffs against the
+committed state in `data/watch-state.json`, and writes alerts to
+`public/watch-alerts.json`, which the app shows as "Peringatan
+terjadwal server" with the run time and a link to the run. The repo is
+public, so Actions minutes are free; no new account, no new secret.
+The check runs keyless by default (Demo/GeckoTerminal): scheduled
+alerts then cover price, reserve and flags — holder and Sell Watch
+need the Analyst key, which the script reads from `COINGECKO_API_KEY`
+when present (in Actions: an optional repo secret of that name, added
+manually — never written in the repo). The per-browser watchlist is
+still checked client-side; the server does not know its contents, and
+the panel says so plainly. The documented future path (SPEC §2.5.2)
+is a per-user server-side watchlist store (e.g. Vercel KV) + an
+optional webhook (`WATCHLIST_WEBHOOK_URL`, never committed). The
+earlier Fase 10 decision against a Vercel Cron is unchanged — the
+Action replaces it for the one list that can be scheduled, the shared
+demo list in the repo.
 
 ## Skor due-diligence, verifikasi onchain & kenapa bergerak (phase 11)
 

@@ -24,10 +24,12 @@ import {
   loadCheckRecords,
   loadLastAutoCheck,
   loadWatchlist,
+  parseScheduledAlertsFile,
   removeWatchedToken,
   saveCheckRecord,
   saveLastAutoCheck,
   saveWatchlist,
+  type ScheduledAlertsFile,
   type WatchAlert,
   type WatchCheckRecord,
   type WatchedToken,
@@ -182,6 +184,28 @@ function App() {
   const [watchError, setWatchError] = useState<string | null>(null)
   const [lastCheckedAt, setLastCheckedAt] = useState<string | null>(null)
 
+  // Scheduled server alerts (SPEC §2.5.2, Fase 12): the hourly GitHub
+  // Action writes public/watch-alerts.json; the app fetches it once on
+  // load. Absent/corrupt → the section stays hidden (never a crash,
+  // never fake data). Guarded against StrictMode's double effect.
+  const [scheduledAlerts, setScheduledAlerts] = useState<ScheduledAlertsFile | null>(null)
+  const scheduledRan = useRef(false)
+  useEffect(() => {
+    if (scheduledRan.current) return
+    scheduledRan.current = true
+    queueMicrotask(async () => {
+      try {
+        const res = await fetch('/watch-alerts.json')
+        if (!res.ok) return
+        const parsed = parseScheduledAlertsFile(await res.json())
+        if (parsed !== null) setScheduledAlerts(parsed)
+      } catch {
+        // No scheduled alerts file yet (or unreadable) — the section
+        // stays hidden. Not a memo failure.
+      }
+    })
+  }, [])
+
   /**
    * Re-check every watched token: POST /api/dd per mint (lightweight —
    * no Gemini call, SPEC §2.5.2) with the stored snapshot, so the
@@ -332,6 +356,7 @@ function App() {
         tokens={watchTokens}
         checks={watchChecks}
         alerts={watchAlerts}
+        scheduled={scheduledAlerts}
         checking={watchChecking}
         checkStatus={watchStatus}
         checkError={watchError}

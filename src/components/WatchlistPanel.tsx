@@ -4,11 +4,15 @@
  * Presentational: App owns the state and the re-check logic; this panel
  * only renders the list, the alert history, and the controls.
  *
- * Honesty note is always shown: checks run while the app is open in
- * this browser — there is no server-side scheduled check in v1, so the
- * panel never claims one.
+ * Honesty note: the per-browser checks run while the app is open in
+ * this browser. Since Fase 12 there IS a server-side scheduled check as
+ * well — but only for the shared demo watchlist (JUP + bob), run hourly
+ * by GitHub Action and shown in the "Peringatan terjadwal server"
+ * section below. The panel never claims the per-browser list is
+ * checked by the server.
  */
 import type {
+  ScheduledAlertsFile,
   WatchAlert,
   WatchCheckRecord,
   WatchedToken,
@@ -34,6 +38,8 @@ interface WatchlistPanelProps {
   tokens: WatchedToken[]
   checks: Record<string, WatchCheckRecord>
   alerts: WatchAlert[]
+  /** Scheduled server alerts (Fase 12) — null when the file is absent. */
+  scheduled: ScheduledAlertsFile | null
   checking: boolean
   checkStatus: Record<string, WatchCheckStatus>
   checkError: string | null
@@ -53,6 +59,7 @@ function WatchlistPanel(props: WatchlistPanelProps) {
     tokens,
     checks,
     alerts,
+    scheduled = null,
     checking,
     checkStatus,
     checkError,
@@ -75,10 +82,79 @@ function WatchlistPanel(props: WatchlistPanelProps) {
       <p className="muted">
         Simpan token untuk dipantau. Aplikasi memeriksa ulang harga, pool
         reserve, bendera merah, dan penjualan top holder setiap kali dibuka
-        — dan kapan pun Anda menekan "Periksa ulang semua". Pemeriksaan
-        berjalan saat aplikasi dibuka di browser ini; tidak ada pemeriksaan
-        server terjadwal di versi ini.
+        — dan kapan pun Anda menekan "Periksa ulang semua". Di samping itu,
+        watchlist demo bersama (JUP + bob) diperiksa setiap jam oleh GitHub
+        Action di server — lihat "Peringatan terjadwal server" di bawah.
+        Watchlist di browser ini tetap diperiksa saat aplikasi dibuka.
       </p>
+
+      {scheduled !== null && (
+        <>
+          <h3>Peringatan terjadwal server</h3>
+          <p className="muted">
+            Diperiksa setiap jam oleh GitHub Action (
+            {scheduled.source === 'github-actions' ? 'server' : 'lokal'} ·{' '}
+            {scheduled.workflow}) — terakhir: {formatWib(scheduled.generatedAt)}
+            {scheduled.runUrl !== null && (
+              <>
+                {' · '}
+                <a href={scheduled.runUrl} target="_blank" rel="noreferrer">
+                  Lihat run
+                </a>
+              </>
+            )}
+            .{' '}
+            {scheduled.keyMode === 'keyless'
+              ? 'Tanpa key API: mencakup harga, pool reserve, dan bendera — holder dan Sell Watch butuh key API.'
+              : 'Dengan key API: mencakup holder dan Sell Watch.'}
+          </p>
+          <p className="muted">
+            {scheduled.tokens.map((t) => (
+              <span key={t.mint}>
+                {t.ticker ?? shortAddress(t.mint)}:{' '}
+                {t.status === 'ok'
+                  ? `sudah diperiksa ${formatWib(t.checkedAt)}`
+                  : `gagal diperiksa${t.reason ? ` (${t.reason})` : ''}`}
+                {' · '}
+              </span>
+            ))}
+          </p>
+          {scheduled.alerts.length === 0 ? (
+            <p className="muted">
+              Tidak ada peringatan baru dari pemeriksaan terjadwal terakhir —
+              tidak ada perubahan yang melewati ambang sejak pemeriksaan
+              sebelumnya.
+            </p>
+          ) : (
+            <ul className="alert-list">
+              {scheduled.alerts.map((a) => (
+                <li key={`scheduled-${a.id}`} className="alert-item">
+                  <span
+                    className={`flag-dot ${SEVERITY_DOT[a.severity]}`}
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <strong>{KIND_LABEL[a.kind]}</strong> — {a.message}
+                    {a.detail !== null && (
+                      <div className="muted">{a.detail}</div>
+                    )}
+                    <div className="muted">
+                      {formatWib(a.checkedAt)} ·{' '}
+                      <button
+                        type="button"
+                        className="link-button"
+                        onClick={() => onAnalyze(a.mint)}
+                      >
+                        Lihat memo
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
 
       {currentMint !== null && !currentWatched && (
         <p>

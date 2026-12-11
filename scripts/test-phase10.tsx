@@ -188,6 +188,7 @@ function emptyPanelProps() {
     tokens: [] as WatchedToken[],
     checks: {} as Record<string, WatchCheckRecord>,
     alerts: [] as WatchAlert[],
+    scheduled: null,
     checking: false,
     checkStatus: {},
     checkError: null,
@@ -411,8 +412,8 @@ async function main() {
   const emptyHtml = renderToStaticMarkup(<WatchlistPanel {...emptyPanelProps()} />)
   check('empty state says the watchlist is empty', emptyHtml.includes('Watchlist masih kosong'))
   check(
-    'honest note says no server-side scheduled check',
-    emptyHtml.includes('tidak ada pemeriksaan server terjadwal di versi ini'),
+    'honest note says the demo watchlist is checked hourly by the Action',
+    emptyHtml.includes('diperiksa setiap jam oleh GitHub Action'),
   )
   check('empty state explains how to add', emptyHtml.includes('Pantau'))
   const listProps = {

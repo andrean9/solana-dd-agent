@@ -234,25 +234,109 @@ export function loadAlerts(): WatchAlert[] {
   if (!Array.isArray(raw)) return []
   const out: WatchAlert[] = []
   for (const entry of raw) {
-    if (!isRecord(entry)) continue
-    if (typeof entry.id !== 'string' || typeof entry.mint !== 'string') continue
-    if (!isValidMint(entry.mint)) continue
-    if (typeof entry.checkedAt !== 'string' || Number.isNaN(Date.parse(entry.checkedAt))) continue
-    if (entry.kind !== 'sell' && entry.kind !== 'price' && entry.kind !== 'reserve' && entry.kind !== 'flags') continue
-    if (entry.severity !== 'red' && entry.severity !== 'yellow' && entry.severity !== 'info') continue
-    if (typeof entry.message !== 'string') continue
-    out.push({
-      id: entry.id,
-      mint: entry.mint,
-      ticker: typeof entry.ticker === 'string' ? entry.ticker : null,
-      checkedAt: entry.checkedAt,
-      kind: entry.kind,
-      severity: entry.severity,
-      message: entry.message,
-      detail: typeof entry.detail === 'string' ? entry.detail : null,
-    })
+    const a = parseWatchAlertEntry(entry)
+    if (a !== null) out.push(a)
   }
   return out
+}
+
+/** Validate one alert entry (shared by loadAlerts and the scheduled
+ * alerts file parser — same field rules, never throws). */
+export function parseWatchAlertEntry(entry: unknown): WatchAlert | null {
+  if (!isRecord(entry)) return null
+  if (typeof entry.id !== 'string' || typeof entry.mint !== 'string') return null
+  if (!isValidMint(entry.mint)) return null
+  if (typeof entry.checkedAt !== 'string' || Number.isNaN(Date.parse(entry.checkedAt))) return null
+  if (entry.kind !== 'sell' && entry.kind !== 'price' && entry.kind !== 'reserve' && entry.kind !== 'flags') return null
+  if (entry.severity !== 'red' && entry.severity !== 'yellow' && entry.severity !== 'info') return null
+  if (typeof entry.message !== 'string') return null
+  return {
+    id: entry.id,
+    mint: entry.mint,
+    ticker: typeof entry.ticker === 'string' ? entry.ticker : null,
+    checkedAt: entry.checkedAt,
+    kind: entry.kind,
+    severity: entry.severity,
+    message: entry.message,
+    detail: typeof entry.detail === 'string' ? entry.detail : null,
+  }
+}
+
+/**
+ * The scheduled alerts file (`public/watch-alerts.json`, written by the
+ * hourly GitHub Action in Fase 12, SPEC §2.5.2). The app fetches it on
+ * load and shows it as "Peringatan terjadwal server", distinct from the
+ * client-side alert history above.
+ */
+export interface ScheduledAlertsFile {
+  version: 1
+  generatedAt: string
+  schedule: 'hourly'
+  scheduleCron: string
+  source: 'github-actions' | 'local'
+  workflow: string
+  runId: string | null
+  runUrl: string | null
+  keyMode: 'keyless' | 'pro'
+  tokens: {
+    mint: string
+    ticker: string | null
+    checkedAt: string
+    status: 'ok' | 'failed'
+    reason: string | null
+  }[]
+  alerts: WatchAlert[]
+}
+
+/** Validate a fetched scheduled-alerts file. Missing/corrupt → null
+ * (the section simply stays hidden — never a crash, never fake data). */
+export function parseScheduledAlertsFile(data: unknown): ScheduledAlertsFile | null {
+  try {
+    if (!isRecord(data)) return null
+    if (data.version !== 1) return null
+    if (typeof data.generatedAt !== 'string' || Number.isNaN(Date.parse(data.generatedAt))) return null
+    if (data.schedule !== 'hourly' || typeof data.scheduleCron !== 'string') return null
+    if (data.source !== 'github-actions' && data.source !== 'local') return null
+    if (typeof data.workflow !== 'string') return null
+    if (data.keyMode !== 'keyless' && data.keyMode !== 'pro') return null
+    if (!Array.isArray(data.tokens)) return null
+    const tokens: ScheduledAlertsFile['tokens'] = []
+    for (const entry of data.tokens) {
+      if (!isRecord(entry)) return null
+      if (typeof entry.mint !== 'string' || !isValidMint(entry.mint)) return null
+      if (typeof entry.checkedAt !== 'string' || Number.isNaN(Date.parse(entry.checkedAt))) return null
+      if (entry.status !== 'ok' && entry.status !== 'failed') return null
+      tokens.push({
+        mint: entry.mint,
+        ticker: typeof entry.ticker === 'string' ? entry.ticker : null,
+        checkedAt: entry.checkedAt,
+        status: entry.status,
+        reason: typeof entry.reason === 'string' ? entry.reason : null,
+      })
+    }
+    if (!Array.isArray(data.alerts)) return null
+    const alerts: WatchAlert[] = []
+    for (const entry of data.alerts) {
+      const a = parseWatchAlertEntry(entry)
+      if (a === null) return null
+      alerts.push(a)
+    }
+    return {
+      version: 1,
+      generatedAt: data.generatedAt,
+      schedule: 'hourly',
+      scheduleCron: data.scheduleCron,
+      source: data.source,
+      workflow: data.workflow,
+      runId: typeof data.runId === 'string' ? data.runId : null,
+      runUrl: typeof data.runUrl === 'string' ? data.runUrl : null,
+      keyMode: data.keyMode,
+      tokens,
+      alerts,
+    }
+  } catch {
+    return null
+  }
 }
 
 /** Prepend new alerts (newest first) and cap the history. */

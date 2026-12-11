@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-11T18:02:34.898Z",
+  "schedule": "hourly",
+  "scheduleCron": "0 * * * *",
+  "source": "local",
+  "workflow": ".github/workflows/watch-check.yml",
+  "runId": null,
+  "runUrl": null,
+  "keyMode": "keyless",
+  "tokens": [
+    {
+      "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+      "ticker": "JUP",
+      "checkedAt": "2026-12-11T18:02:34.899Z",
+      "status": "ok",
+      "reason": null
+    },
+    {
+      "mint": "A3H3i6NApqJhuW17dXV6jdfKcJPmrRdz9dyAufWBXqnD",
+      "ticker": "bob",
+      "checkedAt": "2026-12-11T18:02:41.487Z",
+      "status": "ok",
+      "reason": null
+    }
+  ],
+  "alerts": []
+}
