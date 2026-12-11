@@ -1,13 +1,13 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-11T18:02:34.898Z",
+  "updatedAt": "2026-12-11T18:09:51.566Z",
   "tokens": {
     "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN": {
       "check": {
         "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
-        "checkedAt": "2026-12-11T18:02:35.400Z",
+        "checkedAt": "2026-12-11T18:09:51.728Z",
         "priceUsd": 0.190825078,
-        "reserveUsd": 1330407.5039,
+        "reserveUsd": 1329916.4053,
         "redFlags": 0
       },
       "snapshot": null
