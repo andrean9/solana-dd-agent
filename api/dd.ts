@@ -43,6 +43,7 @@ interface VercelResponse {
 import { resolveToken, type ResolvedCandidate } from './resolve.ts'
 import { fetchTokenBundle, type TokenBundle } from './pipeline.ts'
 import { createSources, type SourceSet } from './coingecko.ts'
+import { SourceLog } from './evidence.ts'
 import { validateSnapshot } from './snapshot.ts'
 import { diffSellWatch, type SellWatchResult } from './sellwatch.ts'
 import { computeFlags } from './flags.ts'
@@ -122,9 +123,14 @@ export async function handleDd(
 ): Promise<DdResult> {
   const query = typeof body.query === 'string' ? body.query : ''
 
+  // One evidence log per memo (SPEC §1.3.1, Fase 4): resolution, the fetch
+  // pipeline and the trades call all record into it, so the Sources panel
+  // lists every API call behind the memo in call order.
+  const sourceLog = new SourceLog()
+
   let resolved
   try {
-    resolved = await resolveToken(query, sources)
+    resolved = await resolveToken(query, sources, sourceLog)
   } catch (err) {
     return {
       ok: false,
@@ -163,7 +169,7 @@ export async function handleDd(
 
   let bundle: TokenBundle
   try {
-    bundle = await fetchTokenBundle(resolved, sources)
+    bundle = await fetchTokenBundle(resolved, sources, sourceLog)
   } catch (err) {
     return {
       ok: false,
@@ -177,15 +183,40 @@ export async function handleDd(
   let sellWatch: SellWatchResult | null = null
   let trades: Trade[] = []
   if (prevSnapshot) {
-    try {
-      trades = await sources.pro.tokenTrades(mint)
-    } catch {
-      // Trades unavailable (e.g. no key: Demo/GT have no trades): events
-      // stay "indikasi penjualan". The reason is recorded on the memo by
-      // the renderer via the Sell Watch status.
-      trades = []
-    }
+    const tradesRes = await sourceLog.recordCall(
+      'trades',
+      `GET /onchain/networks/solana/tokens/${mint}/trades`,
+      () => sources.pro.tokenTrades(mint),
+      (v) => ({
+        lastTradeTimestamp:
+          v.length > 0
+            ? v
+                .map((t) => t.blockTimestamp)
+                .filter((t): t is string => t !== null)
+                .sort()
+                .at(-1) ?? null
+            : null,
+        rawSnippet: {
+          trades: v.length,
+          latest_block_timestamp:
+            v.length > 0
+              ? v
+                  .map((t) => t.blockTimestamp)
+                  .filter((t): t is string => t !== null)
+                  .sort()
+                  .at(-1) ?? null
+              : null,
+        },
+      }),
+    )
+    // Trades unavailable (e.g. no key: Demo/GT have no trades): events stay
+    // "indikasi penjualan". The failed call is still recorded in the
+    // Sources panel, so the panel shows the attempt and its status.
+    trades = tradesRes.ok ? tradesRes.value : []
   }
+  // The bundle was returned before the trades call; refresh its source
+  // list so the memo's Sources panel includes it.
+  bundle.sources = sourceLog.entries
   sellWatch = diffSellWatch(prevSnapshot, bundle, trades)
 
   const flags = computeFlags(bundle, sellWatch)

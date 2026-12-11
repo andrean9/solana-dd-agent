@@ -15,13 +15,27 @@ import type { TokenBundle } from './pipeline.ts'
 import type { RiskFlag } from './flags.ts'
 import type { SellWatchResult } from './sellwatch.ts'
 import type { HolderSnapshot } from './snapshot.ts'
+import {
+  sourceIdsForKey,
+  type DerivedProvenance,
+  type SourceEntry,
+} from './evidence.ts'
 
 export interface MemoSource {
   id: string
+  key: string
   endpoint: string
   fetchedAt: string
   status: number | 'error'
+  /** When the provider last updated this data (null when not reported). */
+  sourceUpdatedAt: string | null
+  /** Latest trade timestamp seen (trades call only, else null). */
+  lastTradeTimestamp: string | null
+  /** Small excerpt of the raw values used (never a full payload). */
+  rawSnippet: Record<string, unknown> | null
 }
+
+export type { DerivedProvenance }
 
 export interface MemoSection {
   title: string
@@ -51,6 +65,8 @@ export interface SellWatchEventOut {
   explorerUrl: string
   confirmingTxUrl: string | null
   note: string | null
+  /** Provenance entry for the computed decrease percentages (null when none). */
+  derivedId: string | null
 }
 
 export interface MemoDocument {
@@ -73,8 +89,18 @@ export interface MemoDocument {
     inflows: SellWatchResult['inflows']
     coordinated: boolean
     totalBig: boolean
+    /** Source ids behind the Sell Watch diff (the top-holders call). */
+    sourceIds: string[]
   } | null
   sources: MemoSource[]
+  /**
+   * Provenance for numbers the agent COMPUTED from API data (SPEC §1.3.1):
+   * 24h high/low from the last OHLCV candle, pool age, Sell Watch decrease
+   * percentages. Each entry names its formula, displayed value and the
+   * source ids it was computed from — API numbers and agent-computed
+   * numbers are never mixed up.
+   */
+  derived: DerivedProvenance[]
   /** Fresh snapshot the client stores (localStorage) for the next refresh. */
   snapshot: HolderSnapshot | null
   /** Facts referenced by the template: each has a source id. */
@@ -105,13 +131,17 @@ function srcRef(ids: string[]): string {
   return ids.length > 0 ? `[${ids.join(', ')}]` : ''
 }
 
-/** Map the bundle's source ids to memo sources. */
+/** Map the bundle's source log to memo sources (full §1.3.1 schema). */
 export function memoSources(bundle: TokenBundle): MemoSource[] {
-  return bundle.sources.map((s) => ({
+  return bundle.sources.map((s: SourceEntry) => ({
     id: s.id,
+    key: s.key,
     endpoint: s.endpoint,
     fetchedAt: s.fetchedAt,
     status: s.status,
+    sourceUpdatedAt: s.sourceUpdatedAt ?? null,
+    lastTradeTimestamp: s.lastTradeTimestamp ?? null,
+    rawSnippet: s.rawSnippet ?? null,
   }))
 }
 
@@ -122,29 +152,113 @@ export function renderMemo(
 ): MemoDocument {
   const facts: MemoDocument['facts'] = {}
   const sources = memoSources(bundle)
-  const srcIdsFor = (needle: string): string[] => {
-    const s = bundle.sources.find((x) => x.endpoint.includes(needle))
-    return s ? [s.id] : []
-  }
+  const derived: DerivedProvenance[] = []
+  const srcIdsFor = (key: string): string[] =>
+    sourceIdsForKey(bundle.sources, key)
   const fact = (key: string, value: string, ids: string[]) => {
     facts[key] = { value, sourceIds: ids }
   }
+  /** Register one derived (agent-computed) number; returns its D-id. */
+  const der = (
+    label: string,
+    formula: string,
+    value: string,
+    ids: string[],
+  ): string => {
+    const id = `D${derived.length + 1}`
+    derived.push({ id, label, formula, value, sourceIds: ids })
+    return id
+  }
+  const derRef = (id: string | null): string => (id ? ` [${id}]` : '')
 
   const identity = bundle.identity
   const market = bundle.market
   const ticker = bundle.symbol
   const name = bundle.name
-  const coinSrc = srcIdsFor('/info')
-  const marketSrc = srcIdsFor(`/tokens/${bundle.mint}`)
+  const coinSrc = srcIdsFor('info')
+  const marketSrc = srcIdsFor('market')
   // M1's included top pools come from the token-data call, so when no
   // separate /pools call was made the pools data is sourced from it.
   const poolsSrc =
-    srcIdsFor('/pools').length > 0 ? srcIdsFor('/pools') : marketSrc
-  const ohlcvSrc = srcIdsFor('/ohlcv')
-  const peersSrc = srcIdsFor('/categories')
+    srcIdsFor('pools').length > 0 ? srcIdsFor('pools') : marketSrc
+  const ohlcvSrc = srcIdsFor('ohlcv')
+  const holdersSrc = srcIdsFor('holders')
+  const coinDataSrc = srcIdsFor('coin')
+  const categoriesSrc = srcIdsFor('categories')
+  const marketsSrc = srcIdsFor('markets')
 
   const fdvUsd = market?.fdvUsd ?? null
   const priceUsd = market?.priceUsd ?? null
+
+  // --- Derived provenance, computed before the sections ----------------------
+  // 24h high/low are read off the last (current-day) OHLCV candle — a
+  // computation, not a raw API field, so they get a D-entry each.
+  const ohlcvRows = bundle.ohlcv
+  const lastCandle = ohlcvRows.length > 0 ? ohlcvRows[ohlcvRows.length - 1] : null
+  const high24hDerId =
+    lastCandle !== null
+      ? der(
+          'Harga tertinggi 24 jam',
+          'high dari candle harian terakhir (hari berjalan) OHLCV pool teratas',
+          `$${lastCandle[2].toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 6 })}`,
+          ohlcvSrc,
+        )
+      : null
+  const low24hDerId =
+    lastCandle !== null
+      ? der(
+          'Harga terendah 24 jam',
+          'low dari candle harian terakhir (hari berjalan) OHLCV pool teratas',
+          `$${lastCandle[3].toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 6 })}`,
+          ohlcvSrc,
+        )
+      : null
+  // Pool age is only displayed through its flag (when < 7 days); its
+  // observed value is the computed age, so it gets a D-entry then.
+  const poolAgeFlag = flags.find(
+    (f) => f.id === 'pool-age' && f.status === 'yellow',
+  )
+  const poolAgeDerId = poolAgeFlag
+    ? der(
+        'Umur pool',
+        'waktu sekarang − pool_created_at pool teratas',
+        poolAgeFlag.observed,
+        poolsSrc,
+      )
+    : null
+  // Sell Watch decrease percentages are computed from the snapshot diff.
+  const sellEventDerIds = new Map<string, string>()
+  if (sellWatch && sellWatch.status === 'ok') {
+    for (const e of sellWatch.events) {
+      const value =
+        e.decreasePctOfReserve !== null
+          ? `${pct(e.decreasePctOfWallet)} dari saldo dompet; ${pct(e.decreasePctOfReserve)} dari pool reserve`
+          : `${pct(e.decreasePctOfWallet)} dari saldo dompet`
+      sellEventDerIds.set(
+        e.address,
+        der(
+          `Penurunan saldo ${e.address.slice(0, 8)}…`,
+          '(saldo sebelum − saldo sesudah) / saldo sebelum × 100% dari saldo dompet; % reserve = penurunan USD / pool reserve × 100%',
+          value,
+          holdersSrc,
+        ),
+      )
+    }
+    if (sellWatch.totalBig) {
+      const totalValue =
+        sellWatch.totalDecreasePctOfTop10 !== null
+          ? `${pct(sellWatch.totalDecreasePctOfTop10)} dari kepemilikan top-10`
+          : sellWatch.totalDecreasePctOfReserve !== null
+            ? `${pct(sellWatch.totalDecreasePctOfReserve)} dari pool reserve`
+            : 'total penurunan besar'
+      der(
+        'Total penurunan top-10',
+        'total penurunan / total kepemilikan top-10 sebelumnya × 100% (atau total penurunan USD / pool reserve × 100%)',
+        totalValue,
+        holdersSrc,
+      )
+    }
+  }
 
   // --- Facts (each with a source id) ----------------------------------------
   fact('F1-price', priceUsd !== null ? `$${priceUsd.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 6 })}` : 'tidak tersedia', marketSrc)
@@ -165,13 +279,13 @@ export function renderMemo(
           `Nama: ${name ?? 'tidak tersedia'}`,
           `Ticker: ${ticker ?? 'tidak tersedia'}`,
           `Mint address: ${bundle.mint} ${srcRef(coinSrc)}`,
-          `Harga: ${facts['F1-price'].value}`,
-          `FDV: ${facts['F2-fdv'].value}`,
-          `Market Cap Rank: ${bundle.coin?.marketCapRank ?? 'tidak tersedia'}`,
-          `GT Score: ${facts['F3-gt-score'].value}`,
+          `Harga: ${facts['F1-price'].value} ${srcRef(facts['F1-price'].sourceIds)}`,
+          `FDV: ${facts['F2-fdv'].value} ${srcRef(facts['F2-fdv'].sourceIds)}`,
+          `Market Cap Rank: ${bundle.coin?.marketCapRank ?? 'tidak tersedia'} ${srcRef(coinDataSrc)}`,
+          `GT Score: ${facts['F3-gt-score'].value} ${srcRef(facts['F3-gt-score'].sourceIds)}`,
           `GT Verified: ${identity.gtVerified === null ? 'tidak tersedia' : identity.gtVerified ? 'ya' : 'tidak'}`,
-          `Jumlah holder: ${facts['F4-holders'].value} (angka statistik netral, bukan bendera hijau)`,
-          `Top-10 holder: ${facts['F5-top10'].value}`,
+          `Jumlah holder: ${facts['F4-holders'].value} ${srcRef(facts['F4-holders'].sourceIds)} (angka statistik netral, bukan bendera hijau)`,
+          `Top-10 holder: ${facts['F5-top10'].value} ${srcRef(facts['F5-top10'].sourceIds)}`,
           `Mint authority: ${identity.mintAuthority ?? 'tidak tersedia'}`,
           `Freeze authority: ${identity.freezeAuthority ?? 'tidak tersedia'}`,
         ].join('\n'),
@@ -187,9 +301,8 @@ export function renderMemo(
 
   // --- Section 2: Harga & Riwayat -------------------------------------------
   // OHLCV rows are daily candles [ts, open, high, low, close, volume]; the
-  // last candle is the current day, so its high/low are the 24h high/low.
-  const ohlcvRows = bundle.ohlcv
-  const lastCandle = ohlcvRows.length > 0 ? ohlcvRows[ohlcvRows.length - 1] : null
+  // last candle is the current day, so its high/low are the 24h high/low
+  // (derived numbers — see the D-entries built above).
   const change24h =
     bundle.coin?.change24hPct ?? bundle.pools[0]?.priceChange24hPct ?? null
   const histSection: MemoSection = lastCandle
@@ -199,8 +312,8 @@ export function renderMemo(
         reason: null,
         body: [
           `Harga saat ini: ${facts['F1-price'].value} ${srcRef(marketSrc)}`,
-          `Harga tertinggi 24 jam: $${lastCandle[2].toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 6 })} ${srcRef(ohlcvSrc)}`,
-          `Harga terendah 24 jam: $${lastCandle[3].toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 6 })} ${srcRef(ohlcvSrc)}`,
+          `Harga tertinggi 24 jam: $${lastCandle[2].toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 6 })} ${srcRef(ohlcvSrc)}${derRef(high24hDerId)}`,
+          `Harga terendah 24 jam: $${lastCandle[3].toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 6 })} ${srcRef(ohlcvSrc)}${derRef(low24hDerId)}`,
           `Perubahan 24 jam: ${change24h !== null ? `${change24h >= 0 ? '+' : ''}${change24h.toLocaleString('id-ID', { maximumFractionDigits: 2 })}%` : 'tidak tersedia'} ${srcRef(marketSrc)}`,
         ].join('\n'),
       }
@@ -222,9 +335,9 @@ export function renderMemo(
         reason: null,
         body: [
           `Pool teratas: ${pool.name} (${pool.dex ?? 'dex tidak diketahui'}) ${srcRef(poolsSrc)}`,
-          `Reserve pool: ${facts['F6-reserve'].value}`,
-          `Volume 24 jam: ${facts['F7-volume24h'].value}`,
-          `Jumlah pool: ${bundle.pools.length}`,
+          `Reserve pool: ${facts['F6-reserve'].value} ${srcRef(facts['F6-reserve'].sourceIds)}`,
+          `Volume 24 jam: ${facts['F7-volume24h'].value} ${srcRef(facts['F7-volume24h'].sourceIds)}`,
+          `Jumlah pool: ${bundle.pools.length} ${srcRef(poolsSrc)}`,
         ].join('\n'),
       }
     : {
@@ -244,12 +357,12 @@ export function renderMemo(
         reason: null,
         body: [
           `Top-10 holder: ${facts['F5-top10'].value} ${srcRef(coinSrc)}`,
-          `Jumlah holder: ${facts['F4-holders'].value} (angka statistik netral, bukan bendera hijau)`,
-          'Top-10 holder saat ini:',
+          `Jumlah holder: ${facts['F4-holders'].value} ${srcRef(facts['F4-holders'].sourceIds)} (angka statistik netral, bukan bendera hijau)`,
+          `Top-10 holder saat ini: ${srcRef(holdersSrc)}`,
           ...bundle.topHolders.holders.slice(0, 10).map((h) => {
             const pctText = h.percentage !== null ? pct(h.percentage) : 'tidak tersedia'
             const labelText = h.label ? ` (${h.label})` : ''
-            return `- ${h.address.slice(0, 8)}…${labelText}: ${pctText}`
+            return `- ${h.address.slice(0, 8)}…${labelText}: ${pctText} ${srcRef(holdersSrc)}`
           }),
         ].join('\n'),
       }
@@ -272,7 +385,10 @@ export function renderMemo(
     reason: null,
     body: [
       `Bendera merah: ${reds.length}, kuning: ${yellows.length}, tidak diketahui: ${unknowns.length}`,
-      ...flags.map((f) => `- [${f.status}] ${f.name}: ${f.observed} (batas: ${f.threshold}) — ${f.note} ${srcRef(f.sourceIds)}`),
+      ...flags.map(
+        (f) =>
+          `- [${f.status}] ${f.name}: ${f.observed} (batas: ${f.threshold}) — ${f.note} ${srcRef(f.sourceIds)}${f.id === 'pool-age' ? derRef(poolAgeDerId) : ''}`,
+      ),
     ].join('\n'),
   }
 
@@ -284,14 +400,14 @@ export function renderMemo(
           status: 'ok',
           reason: null,
           body: [
-            `Kategori: ${bundle.peerCategory ?? 'tidak tersedia'} ${srcRef(peersSrc)}`,
+            `Kategori: ${bundle.peerCategory ?? 'tidak tersedia'} ${srcRef([...coinDataSrc, ...categoriesSrc])}`,
             'Pembanding:',
             ...bundle.peers.map((p) => {
               const change =
                 p.change24hPct !== null
                   ? ` (${p.change24hPct >= 0 ? '+' : ''}${p.change24hPct.toLocaleString('id-ID', { maximumFractionDigits: 2 })}% 24j)`
                   : ''
-              return `- ${p.name} (${p.symbol ?? '—'}): ${p.currentPriceUsd !== null ? `$${p.currentPriceUsd.toLocaleString('id-ID', { maximumFractionDigits: 6 })}` : 'harga tidak tersedia'}${change}`
+              return `- ${p.name} (${p.symbol ?? '—'}): ${p.currentPriceUsd !== null ? `$${p.currentPriceUsd.toLocaleString('id-ID', { maximumFractionDigits: 6 })}` : 'harga tidak tersedia'}${change} ${srcRef(marketsSrc)}`
             }),
           ].join('\n'),
         }
@@ -330,10 +446,12 @@ export function renderMemo(
           explorerUrl: e.explorerUrl,
           confirmingTxUrl: e.confirmingTxUrl,
           note: e.note,
+          derivedId: sellEventDerIds.get(e.address) ?? null,
         })),
         inflows: sellWatch.inflows,
         coordinated: sellWatch.coordinated,
         totalBig: sellWatch.totalBig,
+        sourceIds: holdersSrc,
       }
     : null
 
@@ -343,7 +461,7 @@ export function renderMemo(
   const unknownNames = unknowns.map((f) => f.name)
   const sellLine =
     sellWatch && sellWatch.status === 'ok'
-      ? `Sell Watch: ${sellWatch.sellingWallets} dompet top-10 terdeteksi menjual; ${sellWatch.events.filter((e) => e.size === 'besar').length} di antaranya besar.`
+      ? `Sell Watch: ${sellWatch.sellingWallets} dompet top-10 terdeteksi menjual; ${sellWatch.events.filter((e) => e.size === 'besar').length} di antaranya besar. ${srcRef(holdersSrc)}`
       : sellWatch && sellWatch.status === 'no_previous'
         ? 'Sell Watch: belum ada data pembanding — refresh memo lagi nanti.'
         : sellWatch && sellWatch.status === 'unavailable'
@@ -381,6 +499,7 @@ export function renderMemo(
     })),
     sellWatch: sellWatchOut,
     sources,
+    derived,
     snapshot: sellWatch?.snapshot ?? null,
     facts,
   }

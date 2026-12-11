@@ -26,6 +26,7 @@ import {
   type CoinGeckoSource,
   type SourceSet,
 } from './coingecko.ts'
+import type { SourceLog, SourceMeta } from './evidence.ts'
 import type { SearchCandidate } from './types.ts'
 import { validateInput } from './security.ts'
 
@@ -64,10 +65,17 @@ function isNotFound(err: unknown): boolean {
 async function verifyCandidate(
   searchSrc: CoinGeckoSource,
   c: SearchCandidate,
+  log?: SourceLog,
 ): Promise<ResolvedCandidate | null> {
   let mint: string | null
   try {
-    mint = await searchSrc.coinSolanaMint(c.coinId)
+    mint = await call(
+      log,
+      'resolve-coin',
+      `GET /coins/${c.coinId}`,
+      () => searchSrc.coinSolanaMint(c.coinId),
+      (v) => ({ rawSnippet: { solana_mint: v } }),
+    )
   } catch {
     return null
   }
@@ -84,19 +92,39 @@ async function verifyCandidate(
 async function verifyList(
   searchSrc: CoinGeckoSource,
   list: SearchCandidate[],
+  log?: SourceLog,
   limit = 8,
 ): Promise<ResolvedCandidate[]> {
   const verified: ResolvedCandidate[] = []
   for (const c of list.slice(0, limit)) {
-    const v = await verifyCandidate(searchSrc, c)
+    const v = await verifyCandidate(searchSrc, c, log)
     if (v) verified.push(v)
   }
   return verified
 }
 
+/**
+ * Run one resolution API call, recording it in the shared evidence log
+ * when provided. The error is rethrown after recording, so existing
+ * error handling is unchanged. Without a log, behaves as a plain call.
+ */
+async function call<T>(
+  log: SourceLog | undefined,
+  key: string,
+  endpoint: string,
+  fn: () => Promise<T>,
+  meta?: (value: T) => SourceMeta,
+): Promise<T> {
+  if (!log) return fn()
+  const res = await log.recordCall(key, endpoint, fn, meta)
+  if (!res.ok) throw res.error
+  return res.value
+}
+
 export async function resolveToken(
   rawInput: string,
   sources: SourceSet,
+  sourceLog?: SourceLog,
 ): Promise<Resolution> {
   const input = validateInput(rawInput)
   const query = input.value
@@ -108,7 +136,13 @@ export async function resolveToken(
   // --- R3: mint address is the canonical identity -------------------------
   if (input.kind === 'mint') {
     try {
-      const info = await onchainSrc.tokenInfo(query)
+      const info = await call(
+        sourceLog,
+        'resolve-info',
+        `GET /onchain/networks/solana/tokens/${query}/info`,
+        () => onchainSrc.tokenInfo(query),
+        (v) => ({ rawSnippet: { name: v.name, symbol: v.symbol } }),
+      )
       return {
         status: 'resolved',
         mint: info.address || query,
@@ -135,7 +169,13 @@ export async function resolveToken(
   const qUpper = query.toUpperCase()
   let candidates: SearchCandidate[]
   try {
-    candidates = await searchSrc.search(query)
+    candidates = await call(
+      sourceLog,
+      'resolve-search',
+      `GET /search?query=${query}`,
+      () => searchSrc.search(query),
+      (v) => ({ rawSnippet: { candidates: v.length } }),
+    )
   } catch (err) {
     if (err instanceof ApiError && err.code === 'not_available') {
       candidates = []
@@ -149,9 +189,9 @@ export async function resolveToken(
       c.name.toUpperCase() === qUpper && !exactSymbol.some((s) => s.coinId === c.coinId),
   )
 
-  let verified = await verifyList(searchSrc, exactSymbol)
+  let verified = await verifyList(searchSrc, exactSymbol, sourceLog)
   if (verified.length === 0) {
-    verified = await verifyList(searchSrc, exactName)
+    verified = await verifyList(searchSrc, exactName, sourceLog)
   }
   if (verified.length === 1) {
     const v = verified[0]
@@ -170,7 +210,13 @@ export async function resolveToken(
 
   // --- R2: pool search fallback (network=solana, base OR quote) ------------
   try {
-    const pools = await onchainSrc.searchPools(query)
+    const pools = await call(
+      sourceLog,
+      'resolve-pools',
+      `GET /onchain/search/pools?query=${query}&network=solana`,
+      () => onchainSrc.searchPools(query),
+      (v) => ({ rawSnippet: { pools: v.length } }),
+    )
     const seen = new Set<string>()
     const matches: ResolvedCandidate[] = []
     for (const p of pools.slice(0, 5)) {
@@ -179,7 +225,13 @@ export async function resolveToken(
         seen.add(addr)
         let info
         try {
-          info = await onchainSrc.tokenInfo(addr)
+          info = await call(
+            sourceLog,
+            'resolve-info',
+            `GET /onchain/networks/solana/tokens/${addr}/info`,
+            () => onchainSrc.tokenInfo(addr),
+            (v) => ({ rawSnippet: { name: v.name, symbol: v.symbol } }),
+          )
         } catch {
           continue
         }

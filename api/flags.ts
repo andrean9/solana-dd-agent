@@ -18,6 +18,7 @@
  */
 import type { TokenBundle } from './pipeline.ts'
 import type { SellWatchResult } from './sellwatch.ts'
+import { sourceIdsForKey } from './evidence.ts'
 
 export type FlagStatus = 'red' | 'yellow' | 'green' | 'neutral' | 'unknown'
 
@@ -33,9 +34,8 @@ export interface RiskFlag {
 
 const MS_PER_DAY = 86_400_000
 
-function sourceIdFor(bundle: TokenBundle, needle: string): string[] {
-  const found = bundle.sources.find((s) => s.endpoint.includes(needle))
-  return found ? [found.id] : []
+function sourceIdFor(bundle: TokenBundle, key: string): string[] {
+  return sourceIdsForKey(bundle.sources, key)
 }
 
 function flag(
@@ -70,13 +70,13 @@ export function computeFlags(
 ): RiskFlag[] {
   const flags: RiskFlag[] = []
   const identity = bundle.identity
-  const infoSrc = sourceIdFor(bundle, '/info')
-  const marketSrc = sourceIdFor(bundle, `/tokens/${bundle.mint}`)
+  const infoSrc = sourceIdFor(bundle, 'info')
+  const marketSrc = sourceIdFor(bundle, 'market')
   // M1's included top pools come from the token-data call, so when no
   // separate /pools call was made the pools data is sourced from it.
   const poolsSrc =
-    sourceIdFor(bundle, '/pools').length > 0
-      ? sourceIdFor(bundle, '/pools')
+    sourceIdFor(bundle, 'pools').length > 0
+      ? sourceIdFor(bundle, 'pools')
       : marketSrc
 
   // --- Identity-dependent flags --------------------------------------------
@@ -456,7 +456,7 @@ export function computeFlags(
   // --- Sell Watch flags (only when a diff actually ran and found sales) -----
   if (sellWatch && sellWatch.status === 'ok') {
     const bigEvents = sellWatch.events.filter((e) => e.size === 'besar')
-    const swSrc = sourceIdFor(bundle, 'top_holders')
+    const swSrc = sourceIdFor(bundle, 'holders')
     if (bigEvents.length > 0) {
       flags.push(
         flag(
