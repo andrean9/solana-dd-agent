@@ -22,7 +22,11 @@ generic-api-key rule; never put a real key in a fixture.
 - Pro: every endpoint answers 200, including Analyst+ `top_holders`,
   `holders_chart`, `wallets/balances` and `trades` (R-2 closed: trades works).
 - `holders=max` returns only 10 holders; `holders=40` returns 40. The
-  adapters always request 40 for Solana.
+  adapters always request 40 for Solana. Pinned by fixtures:
+  `pro/top-holders-max10.json` (original `holders=max` response, 10 holders)
+  vs `pro/top-holders-jup.json` (40 holders).
+- `/key` answers 200: plan "Other", 500 RPM, 500.000/month, 1 call used
+  (fixture `pro/key.json`); quota is read via `/key`, never from headers.
 - Top-10 JUP = 64.71%, exactly the SPEC example. All top-10 labels are null.
 - `total_value_usd`, holder `amount`/`percentage`/`value` and
   GeckoTerminal `price_usd` arrive as strings, not numbers.

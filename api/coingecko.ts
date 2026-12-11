@@ -20,6 +20,7 @@ import type {
   Category,
   CoinData,
   HoldersChartPoint,
+  KeyInfo,
   MarketChart,
   OhlcvRow,
   Peer,
@@ -469,6 +470,17 @@ export function parseWalletPnl(raw: unknown): WalletPnl {
   }
 }
 
+export function parseKeyInfo(raw: unknown): KeyInfo {
+  const r = asRecord(raw)
+  return {
+    plan: str(r.plan),
+    rateLimitPerMinute: num(r.rate_limit_request_per_minute),
+    monthlyCallCredit: num(r.monthly_call_credit),
+    currentTotalMonthlyCalls: num(r.current_total_monthly_calls),
+    currentRemainingMonthlyCalls: num(r.current_remaining_monthly_calls),
+  }
+}
+
 export function parseTrades(raw: unknown): Trade[] {
   return asArray(asRecord(raw).data).map((t) => {
     const attrs = asRecord(asRecord(t).attributes)
@@ -655,6 +667,10 @@ export class ProAdapter implements CoinGeckoSource {
         price_change_percentage: '24h',
       }),
     )
+  }
+
+  async keyInfo(): Promise<KeyInfo> {
+    return parseKeyInfo(await this.get('/key'))
   }
 
   async walletBalances(address: string): Promise<WalletBalances> {

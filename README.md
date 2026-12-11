@@ -60,8 +60,8 @@ The memo is built entirely from CoinGecko API data through three adapters in
 
 Adapters are verified against fixtures of real Pro API responses
 (`api/fixtures/`, Jupiter/JUP, captured 11 Dec 2026): `npm run test:adapters`
-(28 checks, no network, no key) and `npm run smoke` (live GeckoTerminal,
-no key). Backend hardening (`api/security.ts`, SPEC §4.2): input validation
+(30 checks, no network, no key) and `npm run smoke` (live GeckoTerminal,
+no key). Pro also exposes `/key` (plan + quota) for quota monitoring. Backend hardening (`api/security.ts`, SPEC §4.2): input validation
 (mint vs ticker), endpoint allowlist, per-IP rate limit (60/min), TTL cache,
 and error sanitization so no key ever reaches a log or the browser. Every
 number in the memo carries a citation `[n]` pointing at the exact API call,

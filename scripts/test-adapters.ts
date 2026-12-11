@@ -18,6 +18,7 @@ import {
   ApiError,
   parseWalletBalances,
   parseWalletPnl,
+  parseTopHolders,
   type Fetcher,
 } from '../api/coingecko.ts'
 import {
@@ -45,6 +46,7 @@ const GT = 'https://api.geckoterminal.com/api/v2'
 function stubFetcher(): Fetcher {
   return async (url: string): Promise<unknown> => {
     if (url.startsWith(PRO)) {
+      if (url.includes('/key')) return fixture('pro/key.json')
       if (url.includes('/onchain/search/pools')) return fixture('pro/search-pools-jup.json')
       if (url.includes('/search?')) return fixture('pro/search-jup.json')
       if (url.includes(`/tokens/${JUP}/info`)) return fixture('pro/token-info-jup.json')
@@ -137,6 +139,22 @@ test('pro tokenPrice: JSON:API map shape (price, mcap, vol, 24h change)', async 
   assert.ok(jup.change24hPct !== null && Math.abs(jup.change24hPct - -6.904545038172481) < 1e-9)
   assert.ok(jup.marketCapUsd !== null && Math.abs(jup.marketCapUsd - 626791359.7556832) < 0.01)
   assert.ok(jup.volume24hUsd !== null && Math.abs(jup.volume24hUsd - 2341551.58421867) < 0.01)
+})
+
+test('pro keyInfo: plan + quota parse', async () => {
+  const k = await pro.keyInfo()
+  assert.equal(k.plan, 'Other')
+  assert.equal(k.rateLimitPerMinute, 500)
+  assert.equal(k.monthlyCallCredit, 500000)
+  assert.equal(k.currentTotalMonthlyCalls, 1)
+  assert.equal(k.currentRemainingMonthlyCalls, 499999)
+})
+
+test('pro topHolders max: original response returns only 10 holders', () => {
+  const h = parseTopHolders(fixture('pro/top-holders-max10.json'))
+  assert.equal(h.holders.length, 10)
+  const top10 = h.holders.reduce((s, x) => s + (x.percentage ?? 0), 0)
+  assert.ok(Math.abs(top10 - 64.7067) < 0.001, `top-10 sum is ${top10}`)
 })
 
 test('pro tokenPools: 3 pools, first has reserve', async () => {

@@ -185,6 +185,15 @@ export interface WalletPnl {
   unrealizedUsd: number | null
 }
 
+/** Response of GET /key: plan + quota for the Analyst key. */
+export interface KeyInfo {
+  plan: string | null
+  rateLimitPerMinute: number | null
+  monthlyCallCredit: number | null
+  currentTotalMonthlyCalls: number | null
+  currentRemainingMonthlyCalls: number | null
+}
+
 export interface Trade {
   poolAddress: string
   dex: string | null

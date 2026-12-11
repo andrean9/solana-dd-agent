@@ -10,8 +10,9 @@
  * res.status(n).json(...)), which Express also supports — one implementation,
  * two runtimes.
  *
- * Phase 0: no `api/` handlers exist yet, so /api/* answers 501 (expected).
- * Handlers land in phases 1+ and are picked up automatically.
+ * Handlers land in phases 2+ and are picked up automatically; /api/* answers
+ * 501 until then (expected). Each request has a 30 s timeout, matching
+ * Vercel maxDuration (vercel.json), so a slow handler cannot hang `npm run dev`.
  */
 import express from 'express'
 import { createServer as createViteServer } from 'vite'
@@ -20,6 +21,9 @@ import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 
 const PORT = Number(process.env.PORT ?? 5173)
+// Per-request timeout (dev-only): a slow handler must not hang `npm run dev`.
+// 30 s matches Vercel maxDuration in vercel.json.
+const REQUEST_TIMEOUT_MS = 30_000
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 const app = express()
@@ -32,13 +36,30 @@ app.all('/api/:name', async (req, res) => {
     res.status(501).json({ error: `api/${name} not available yet` })
     return
   }
-  const mod = await import(file)
-  const handler = mod.default ?? mod.handler
-  if (typeof handler !== 'function') {
-    res.status(500).json({ error: `api/${name} does not export a handler` })
-    return
+  const timer = setTimeout(() => {
+    if (!res.headersSent) {
+      res.status(504).json({ error: `api/${name} timed out after 30s` })
+    }
+  }, REQUEST_TIMEOUT_MS)
+  try {
+    const mod = await import(file)
+    const handler = mod.default ?? mod.handler
+    if (typeof handler !== 'function') {
+      if (!res.headersSent) {
+        res.status(500).json({ error: `api/${name} does not export a handler` })
+      }
+      return
+    }
+    await handler(req, res)
+  } catch (err) {
+    if (!res.headersSent) {
+      res.status(500).json({ error: `api/${name} failed` })
+    } else {
+      console.error(`api/${name} failed after response started:`, err)
+    }
+  } finally {
+    clearTimeout(timer)
   }
-  await handler(req, res)
 })
 
 const vite = await createViteServer({
