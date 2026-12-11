@@ -1,0 +1,224 @@
+/**
+ * /api/dd orchestration (SPEC §2.5.1 + §5.3, Fase 3).
+ *
+ * Flow: resolve input → fetch bundle (parallel, ≤10 calls/memo) → Sell Watch
+ * (diff vs client-supplied previous snapshot; trades fetched only when a
+ * previous snapshot exists) → deterministic flags → deterministic memo JSON.
+ *
+ * Wiring uses the real Fase 1/2 surface: `createSources` (Pro when
+ * COINGECKO_API_KEY is set, else Demo for coin-level + GeckoTerminal for
+ * onchain), `resolveToken` and `fetchTokenBundle`.
+ *
+ * Guards (SPEC §5.3 + Fase 1 amendments):
+ *   - Rate limit: 60 requests/minute per IP (fail CLOSED on overflow — 429,
+ *     no retry logic on the server side).
+ *   - Memo cache: 60 seconds, keyed by mint + snapshot fetch time (if a
+ *     previousSnapshot is present it is part of the key — otherwise a cached
+ *     memo could show a stale Sell Watch state).
+ *   - Every error is sanitised before leaving the server: no stack traces,
+ *     no upstream response bodies, no API keys — only a short message and a
+ *     status label.
+ *   - The memo is still issued when one endpoint fails: that section is
+ *     "tidak tersedia" with its reason, never a fake number.
+ *   - Sell Watch trade confirmation never blocks the memo: if trades cannot
+ *     be fetched, events stay "indikasi penjualan" with the reason recorded.
+ */
+/**
+ * Minimal Vercel request/response shapes — only what this handler uses.
+ * Defined locally instead of depending on `@vercel/node`, which pulls a
+ * large toolchain for a types-only import. The local dev adapter passes
+ * Express req/res objects, which satisfy these shapes at runtime.
+ */
+interface VercelRequest {
+  method?: string
+  headers: Record<string, string | string[] | undefined>
+  body?: unknown
+  socket?: { remoteAddress?: string }
+}
+
+interface VercelResponse {
+  status(code: number): { json(body: unknown): void }
+}
+
+import { resolveToken, type ResolvedCandidate } from './resolve.ts'
+import { fetchTokenBundle, type TokenBundle } from './pipeline.ts'
+import { createSources, type SourceSet } from './coingecko.ts'
+import { validateSnapshot } from './snapshot.ts'
+import { diffSellWatch, type SellWatchResult } from './sellwatch.ts'
+import { computeFlags } from './flags.ts'
+import { renderMemo, type MemoDocument } from './memo.ts'
+import type { Trade } from './types.ts'
+
+export interface DdRequestBody {
+  query?: unknown
+  previousSnapshot?: unknown
+}
+
+export interface DdError {
+  ok: false
+  error: string
+  reason: string
+  picker?: ResolvedCandidate[]
+}
+
+export type DdSuccess = { ok: true; memo: MemoDocument }
+export type DdResult = DdSuccess | DdError
+
+const RATE_WINDOW_MS = 60_000
+const RATE_LIMIT = 60
+const CACHE_TTL_MS = 60_000
+
+const rateBuckets = new Map<string, { count: number; windowStart: number }>()
+const memoCache = new Map<string, { memo: MemoDocument; at: number }>()
+
+/** Test hook (same pattern as `clearCategoriesCache` in pipeline.ts): empty the memo cache. */
+export function clearDdCache(): void {
+  memoCache.clear()
+  rateBuckets.clear()
+}
+
+function clientIp(req: VercelRequest): string {
+  const forwarded = req.headers['x-forwarded-for']
+  const first = Array.isArray(forwarded) ? forwarded[0] : forwarded?.split(',')[0]
+  return (first ?? req.socket?.remoteAddress ?? 'unknown').trim()
+}
+
+function rateLimited(ip: string): boolean {
+  const now = Date.now()
+  const bucket = rateBuckets.get(ip)
+  if (!bucket || now - bucket.windowStart >= RATE_WINDOW_MS) {
+    rateBuckets.set(ip, { count: 1, windowStart: now })
+    return false
+  }
+  if (bucket.count >= RATE_LIMIT) return true
+  bucket.count += 1
+  return false
+}
+
+/** Sanitise an error for the client: short message only, no internals. */
+function publicErrorMessage(err: unknown): string {
+  if (err instanceof Error) {
+    const msg = err.message
+    // Never leak upstream bodies, keys or stack traces.
+    if (/api key|token|secret|401|403/i.test(msg)) {
+      return 'Terjadi kesalahan saat mengambil data dari penyedia.'
+    }
+    return msg.length > 200 ? `${msg.slice(0, 197)}…` : msg
+  }
+  return 'Terjadi kesalahan tak terduga.'
+}
+
+function cacheKey(mint: string, prevSnapshotTime: string | null): string {
+  return `${mint}|${prevSnapshotTime ?? 'none'}`
+}
+
+/**
+ * Run the full /api/dd flow. `body` is the parsed JSON request body.
+ * `sources` is injectable for tests (defaults to the real sources).
+ */
+export async function handleDd(
+  body: DdRequestBody,
+  sources: SourceSet = createSources(),
+): Promise<DdResult> {
+  const query = typeof body.query === 'string' ? body.query : ''
+
+  let resolved
+  try {
+    resolved = await resolveToken(query, sources)
+  } catch (err) {
+    return {
+      ok: false,
+      error: 'resolve_failed',
+      reason: publicErrorMessage(err),
+    }
+  }
+
+  if (resolved.status === 'ambiguous') {
+    return {
+      ok: false,
+      error: 'ambiguous',
+      reason: 'Beberapa token cocok dengan pencarian Anda — pilih salah satu.',
+      picker: resolved.candidates,
+    }
+  }
+  if (resolved.status !== 'resolved') {
+    return {
+      ok: false,
+      error: 'not_found',
+      reason:
+        resolved.reason ??
+        'Token tidak ditemukan. Coba alamat mint Solana yang lengkap.',
+    }
+  }
+
+  const mint = resolved.mint
+  const prevSnapshot = validateSnapshot(body.previousSnapshot, mint)
+  const prevTime = prevSnapshot ? prevSnapshot.fetchedAt : null
+
+  const key = cacheKey(mint, prevTime)
+  const cached = memoCache.get(key)
+  if (cached && Date.now() - cached.at < CACHE_TTL_MS) {
+    return { ok: true, memo: cached.memo }
+  }
+
+  let bundle: TokenBundle
+  try {
+    bundle = await fetchTokenBundle(resolved, sources)
+  } catch (err) {
+    return {
+      ok: false,
+      error: 'fetch_failed',
+      reason: publicErrorMessage(err),
+    }
+  }
+
+  // Sell Watch: trades are only fetched when a previous snapshot exists —
+  // without one there is nothing to confirm.
+  let sellWatch: SellWatchResult | null = null
+  let trades: Trade[] = []
+  if (prevSnapshot) {
+    try {
+      trades = await sources.pro.tokenTrades(mint)
+    } catch {
+      // Trades unavailable (e.g. no key: Demo/GT have no trades): events
+      // stay "indikasi penjualan". The reason is recorded on the memo by
+      // the renderer via the Sell Watch status.
+      trades = []
+    }
+  }
+  sellWatch = diffSellWatch(prevSnapshot, bundle, trades)
+
+  const flags = computeFlags(bundle, sellWatch)
+  const memo = renderMemo(bundle, flags, sellWatch)
+
+  memoCache.set(key, { memo, at: Date.now() })
+  return { ok: true, memo }
+}
+
+/** Vercel serverless handler. */
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  if (req.method !== 'POST') {
+    res.status(405).json({ ok: false, error: 'method_not_allowed', reason: 'Gunakan POST.' })
+    return
+  }
+  const ip = clientIp(req)
+  if (rateLimited(ip)) {
+    res
+      .status(429)
+      .json({ ok: false, error: 'rate_limited', reason: 'Terlalu banyak permintaan — coba lagi sebentar lagi.' })
+    return
+  }
+  let body: DdRequestBody = {}
+  try {
+    body = (req.body ?? {}) as DdRequestBody
+  } catch {
+    body = {}
+  }
+  const result = await handleDd(body)
+  if (!result.ok) {
+    const status = result.error === 'ambiguous' ? 200 : result.error === 'not_found' ? 404 : 500
+    res.status(status).json(result)
+    return
+  }
+  res.status(200).json(result)
+}

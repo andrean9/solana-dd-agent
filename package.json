@@ -25,7 +25,8 @@
     "smoke": "node scripts/smoke.mjs",
     "test:adapters": "tsx scripts/test-adapters.ts",
     "typecheck": "tsc -b",
-    "test:resolve": "tsx scripts/test-resolve.ts"
+    "test:resolve": "tsx scripts/test-resolve.ts",
+    "test:phase3": "tsx scripts/test-phase3.ts"
   },
   "type": "module",
   "version": "0.0.0"
