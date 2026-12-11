@@ -194,6 +194,31 @@ export function MemoView({
         )}
       </div>
 
+      {memo.analysis !== null && (
+        <section className="memo-section analysis-section">
+          <h2>
+            Analisis Agen{' '}
+            <span className="status-badge">
+              {memo.analysis.source === 'llm'
+                ? `Ditulis Gemini${memo.analysis.model !== null ? ` (${memo.analysis.model})` : ''}`
+                : 'Ringkasan template — LLM tidak tersedia'}
+            </span>
+          </h2>
+          <p className="memo-summary">
+            <CitedText text={memo.analysis.narrative} />
+          </p>
+          <p>
+            <CitedText text={memo.analysis.agentAnalysis} />
+          </p>
+          {memo.analysis.removedSentences > 0 && (
+            <p className="muted">
+              {memo.analysis.removedSentences} kalimat dari LLM dihapus
+              karena angkanya tidak didukung data.
+            </p>
+          )}
+        </section>
+      )}
+
       <SourcesPanel memo={memo} />
 
       <footer className="memo-footer">

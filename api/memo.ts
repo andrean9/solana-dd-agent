@@ -55,6 +55,23 @@ export interface MemoFlag {
   sourceIds: string[]
 }
 
+/**
+ * LLM synthesis result (SPEC §5.2, Fase 6). Filled by api/dd.ts via
+ * synthesizeAnalysis (api/llm.ts) — renderMemo leaves it null. `source`
+ * is honest: 'llm' only when the Gemini text survived validation,
+ * 'template' when the deterministic fallback was used. `model` names
+ * the model that actually answered (null in template mode).
+ * `removedSentences` counts LLM sentences deleted by post-LLM number
+ * validation (each replaced by the marker in the text).
+ */
+export interface MemoAnalysis {
+  narrative: string
+  agentAnalysis: string
+  source: 'llm' | 'template'
+  model: string | null
+  removedSentences: number
+}
+
 export interface SellWatchEventOut {
   address: string
   label: string | null
@@ -123,6 +140,11 @@ export interface MemoDocument {
   peerCategory: string | null
   /** Facts referenced by the template: each has a source id. */
   facts: Record<string, { value: string; sourceIds: string[] }>
+  /**
+   * LLM synthesis (SPEC §5.2, Fase 6): narrative summary + "Analisis
+   * Agen". Null until api/dd.ts fills it via synthesizeAnalysis.
+   */
+  analysis: MemoAnalysis | null
 }
 
 function pct(v: number): string {
@@ -539,6 +561,9 @@ export function renderMemo(
     peers: bundle.peers,
     peerCategory: bundle.peerCategoryName ?? bundle.peerCategory,
     facts,
+    // LLM synthesis is filled by api/dd.ts (synthesizeAnalysis) — the
+    // deterministic renderer never calls the LLM itself.
+    analysis: null,
   }
 }
 

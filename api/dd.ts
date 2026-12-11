@@ -48,6 +48,11 @@ import { validateSnapshot } from './snapshot.ts'
 import { diffSellWatch, type SellWatchResult } from './sellwatch.ts'
 import { computeFlags } from './flags.ts'
 import { renderMemo, type MemoDocument } from './memo.ts'
+import {
+  createGeminiClientFromEnv,
+  synthesizeAnalysis,
+  type LlmClient,
+} from './llm.ts'
 import type { Trade } from './types.ts'
 
 export interface DdRequestBody {
@@ -116,10 +121,14 @@ function cacheKey(mint: string, prevSnapshotTime: string | null): string {
 /**
  * Run the full /api/dd flow. `body` is the parsed JSON request body.
  * `sources` is injectable for tests (defaults to the real sources).
+ * `llm` is injectable for tests: `undefined` (default) builds the
+ * Gemini client from env (template mode when no key is set); `null`
+ * forces template mode; a client object is used as-is.
  */
 export async function handleDd(
   body: DdRequestBody,
   sources: SourceSet = createSources(),
+  llm?: LlmClient | null,
 ): Promise<DdResult> {
   const query = typeof body.query === 'string' ? body.query : ''
 
@@ -221,6 +230,14 @@ export async function handleDd(
 
   const flags = computeFlags(bundle, sellWatch)
   const memo = renderMemo(bundle, flags, sellWatch)
+
+  // LLM synthesis (SPEC §5.2, Fase 6): exactly one Gemini call per
+  // memo; template fallback on any failure. Never throws — the memo
+  // always issues. The client is built from env here so tests can
+  // inject a stub (or null) instead.
+  const llmClient =
+    llm === undefined ? createGeminiClientFromEnv() : llm
+  memo.analysis = await synthesizeAnalysis(memo, llmClient)
 
   memoCache.set(key, { memo, at: Date.now() })
   return { ok: true, memo }
