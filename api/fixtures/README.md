@@ -40,6 +40,22 @@ generic-api-key rule; never put a real key in a fixture.
   Project", Ethereum) than the Solana JUP token. Never guess a coin id from
   a ticker — always use `coingecko_coin_id` from token info/data.
 - No response carries rate-limit headers; quota is read via `/key`.
+- Fase 7 (wallet, live 11 Des 2026): W1 `wallets/balances` and W2 `wallets/pnl`
+  both answer 200 for the top-1 JUP holder
+  (`EXJHiMkj6NRFDfhWBMKccHNwdSpCT7tdvQeRf87yHm6T`, from the real
+  top-holders response). W1: 73 holdings, total $318.981.884,29; the JUP
+  holding is 1.700.000.000,10888 JUP ($318.981.527,61). **Parser fix:**
+  the real field names are `price_usd` and `h24_price_change_percentage`
+  — the Fase 1 parser read `price` / `price_change_24h`, which the real
+  API never sends (those were silently null). Pinned by fixture
+  `pro/wallet-balances-jup-holder.json` (trimmed to the first 3 holdings).
+  W2: answers 200 with totals 0 and `token_stats: []` for a wallet without
+  trade history — that is "PnL tidak dapat dihitung", never a PnL of 0
+  (fixture `pro/wallet-pnl-empty.json`, verbatim). The per-token
+  `token_stats` shape is pinned by `pro/wallet-pnl-docs-sample.json`
+  (the published example from docs.coingecko.com/reference/wallet-pnl:
+  `realized_pnl_usd`, `unrealized_pnl_usd`, `average_buy_price_usd`,
+  buy/sell counts and USD totals per token).
 - Fase 2 (resolution, live 11 Des 2026): `/search` exact-symbol matches
   must be verified via `detail_platforms.solana.contract_address`
   (fixtures `pro/coin-jupiter-exchange-solana.json`,

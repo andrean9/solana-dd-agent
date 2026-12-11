@@ -260,6 +260,58 @@ test('parseWalletPnl: realized/unrealized parse (synthetic, no fixture)', () => 
   const empty = parseWalletPnl({ data: { attributes: {} } })
   assert.equal(empty.realizedUsd, null)
   assert.equal(empty.unrealizedUsd, null)
+  assert.deepEqual(empty.tokenStats, [])
+})
+
+test('parseWalletBalances: live field names price_usd + h24_price_change_percentage', () => {
+  // Fixture = trimmed REAL Pro response (top-1 JUP holder, 11 Des 2026).
+  // Fase 1 read `price` / `price_change_24h`, which the real API never
+  // sends — those fields were silently null. Now verified live.
+  const w = parseWalletBalances(fixture('pro/wallet-balances-jup-holder.json'))
+  assert.equal(w.totalHoldings, 73)
+  assert.equal(w.totalValueUsd, 318981884.294261)
+  const jup = w.holdings.find((h) => h.address === JUP)
+  assert.ok(jup)
+  assert.equal(jup?.balance, 1700000000.10888)
+  assert.equal(jup?.priceUsd, 0.1876361927)
+  assert.equal(jup?.change24hPct, -6.5741434190215)
+  assert.equal(jup?.valueUsd, 318981527.61043)
+  assert.equal(jup?.symbol, 'JUP')
+})
+
+test('parseWalletPnl: total_* + token_stats parse (docs sample fixture)', () => {
+  const pnl = parseWalletPnl(fixture('pro/wallet-pnl-docs-sample.json'))
+  assert.ok(
+    pnl.realizedUsd !== null && Math.abs(pnl.realizedUsd - 17831328.1894) < 0.001,
+    String(pnl.realizedUsd),
+  )
+  assert.ok(
+    pnl.unrealizedUsd !== null && Math.abs(pnl.unrealizedUsd - -5265158.4349) < 0.001,
+    String(pnl.unrealizedUsd),
+  )
+  assert.equal(pnl.totalTokens, 47)
+  assert.equal(pnl.tokenStats.length, 2)
+  const wst = pnl.tokenStats[0]
+  assert.equal(wst?.address, '0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0')
+  assert.equal(wst?.realizedUsd, 4301337.150173959)
+  assert.equal(wst?.unrealizedUsd, null)
+  assert.ok(
+    wst?.averageBuyPriceUsd !== null &&
+      Math.abs((wst?.averageBuyPriceUsd ?? 0) - 3948.3712) < 0.001,
+    String(wst?.averageBuyPriceUsd),
+  )
+  assert.equal(wst?.totalBuyCount, 13)
+  assert.equal(wst?.totalSellCount, 15)
+})
+
+test('parseWalletPnl: empty token_stats (live) parses to no entries', () => {
+  // Fixture = verbatim REAL Pro response (top-1 JUP holder, 11 Des 2026):
+  // 200 with totals 0 and token_stats: [] — no trade history.
+  const pnl = parseWalletPnl(fixture('pro/wallet-pnl-empty.json'))
+  assert.equal(pnl.realizedUsd, 0)
+  assert.equal(pnl.unrealizedUsd, 0)
+  assert.equal(pnl.totalTokens, 0)
+  assert.deepEqual(pnl.tokenStats, [])
 })
 
 test('pro tokenTrades: 5 trades with kind + tx hash', async () => {

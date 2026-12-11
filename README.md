@@ -5,10 +5,13 @@ memo where **every number links back to its data source**. Built for the
 [Long Tail hackathon](https://superteam.fun/earn/hackathon/long-tail) (CoinGecko API ×
 Superteam), track **AI Agents**.
 
-> **Status: Phase 5 done — UI + demo + wallet connect.** The memo renders
-> in the browser with clickable `[n]` citations, a Sources panel, Sell
-> Watch, and read-only wallet connect (Phantom/Solflare, no signing).
-> Next: Phase 6 (LLM synthesis). Submission deadline:
+> **Status: Phase 7 done — wallet ownership panel (W1 balances + W2 PnL).**
+> The memo renders in the browser with clickable `[n]` citations, a Sources
+> panel, Sell Watch, LLM "Analisis Agen" (Gemini, validated per sentence),
+> and read-only wallet connect (Phantom/Solflare, no signing) with a
+> per-token ownership panel: balance, USD value, share of the Solana wallet
+> value, and per-token PnL when CoinGecko has trade history for it.
+> Next: Phase 8 (QA + competitive polish). Submission deadline:
 > **16 Dec 2026, 06:59 WIB** (15 Dec 2026, 23:59 UTC).
 
 ## Demo
@@ -43,9 +46,15 @@ can 429 a call; the memo still issues, with the affected section marked
 **Wallet connect:** the "Kepemilikan Wallet" panel connects Phantom or
 Solflare and reads **only the public address** — the app never calls
 `signTransaction`, `signMessage`, or `sendTransaction` (verified by
-`npm run test:phase5`, which renders the panel with a dummy read-only
-adapter). The per-token ownership check ("do I hold this token?") lands
-in Phase 7; connecting here proves the wiring without asking for funds.
+`npm run test:phase5` and `npm run test:phase7`, which render the panel
+with a dummy read-only adapter). Once a memo is on screen, the panel
+shows whether the wallet holds that token (balance, USD value, share of
+the total Solana wallet value) via server-side W1 balances, plus per-token
+PnL from W2 when CoinGecko has trade history for it. A holding with
+`value_usd: null` is shown as "tidak dapat dinilai", never $0; when W2
+returns no entry for the token, PnL is "tidak dapat dihitung" with the
+reason — the 24h price change is never labelled PnL. Without a Pro key
+the panel is honestly "unavailable" (W1/W2 are Analyst+).
 
 
 ## Quick start
@@ -136,10 +145,14 @@ missing value is shown as "not available".
   GeckoTerminal, no key: JUP/BONK/TRUMP resolve, DOG opens the picker,
   DOGE resolves, random mint is not found, JUP bundle + long-tail
   DOGE bundle). `npm run smoke` also verifies JUP resolution live.
-- **Tests (phases 3–5):** `npm run test:phase3` (64 fixture + 66 live
+- **Tests (phases 3–7):** `npm run test:phase3` (64 fixture + 66 live
   checks: risk engine + Sell Watch), `npm run test:phase4` (48 fixture +
   55 live: evidence & citations), `npm run test:phase5` (48 fixture +
-  51 live: UI SSR renders + dummy read-only wallet adapter).
+  51 live: UI SSR renders + dummy read-only wallet adapter),
+  `npm run test:phase6` (39 fixture + 44 live: LLM synthesis + per-sentence
+  validation, 1 real Gemini call), `npm run test:phase7` (53 fixture +
+  55 live: wallet ownership W1 + PnL W2, incl. the live-verified parser
+  fix for `price_usd` / `h24_price_change_percentage`).
 
 ## How Solana is used
 
@@ -148,12 +161,16 @@ Three layers:
 1. **Onchain Solana data via CoinGecko (core):** the whole memo is built from
    onchain endpoints with `network=solana`. Without Solana onchain data, the
    memo has no content.
-2. **Read-only wallet connect (interaction, phase 5):** Phantom/Solflare
+2. **Read-only wallet connect (interaction, phases 5 + 7):** Phantom/Solflare
    via `@solana/wallet-adapter-*`, public address only. No signing, no
    transactions, no funds moved — ever. Node polyfills
    (`vite-plugin-node-polyfills`) are needed for the adapter bundle.
    Verified with a dummy read-only adapter + SSR renders
-   (`npm run test:phase5`, 48 fixture checks / 51 live).
+   (`npm run test:phase5`, 48 fixture checks / 51 live). Phase 7 adds the
+   per-token ownership panel (W1 balances + W2 PnL, server-side):
+   balance, USD value, share of the Solana wallet value, and honest
+   "tidak dapat dihitung" PnL when CoinGecko has no trade history for
+   the token (`npm run test:phase7`, 53 fixture checks / 55 live).
 3. **Onchain verification (trust):** mint/freeze authority, honeypot status,
    developer holding, and launchpad/graduation state are read from onchain
    token data, not opinions.

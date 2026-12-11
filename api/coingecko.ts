@@ -470,8 +470,12 @@ export function parseWalletBalances(raw: unknown): WalletBalances {
         name: str(r.name),
         balance,
         valueUsd: num(r.value_usd),
-        priceUsd: num(r.price),
-        change24hPct: num(r.price_change_24h),
+        // Live-verified field names (Fase 7, Pro response 11 Des 2026):
+        // `price_usd` and `h24_price_change_percentage`. The older
+        // `price` / `price_change_24h` names are kept as fallbacks only —
+        // the Fase 1 parser read those and silently returned nulls.
+        priceUsd: num(r.price_usd ?? r.price),
+        change24hPct: num(r.h24_price_change_percentage ?? r.price_change_24h),
       }
     }),
   }
@@ -479,9 +483,37 @@ export function parseWalletBalances(raw: unknown): WalletBalances {
 
 export function parseWalletPnl(raw: unknown): WalletPnl {
   const attrs = asRecord(asRecord(asRecord(raw).data).attributes)
+  // Live-verified field names (Fase 7, Pro response + docs 11 Des 2026):
+  // `total_realized_pnl_usd` / `total_unrealized_pnl_usd` (strings) and a
+  // `token_stats` array with one entry per traded token. The Fase 1
+  // parser read `realized_usd` / `unrealized_usd`, which the real API
+  // never sends — kept only as a last-resort fallback.
   return {
-    realizedUsd: num(attrs.realized_usd ?? attrs.realized_pnl_usd),
-    unrealizedUsd: num(attrs.unrealized_usd ?? attrs.unrealized_pnl_usd),
+    realizedUsd: num(
+      attrs.total_realized_pnl_usd ?? attrs.realized_pnl_usd ?? attrs.realized_usd,
+    ),
+    unrealizedUsd: num(
+      attrs.total_unrealized_pnl_usd ??
+        attrs.unrealized_pnl_usd ??
+        attrs.unrealized_usd,
+    ),
+    totalTokens: num(attrs.total_tokens),
+    tokenStats: asArray(attrs.token_stats).map((t) => {
+      const r = asRecord(t)
+      return {
+        address: str(r.address) ?? '',
+        symbol: str(r.symbol),
+        name: str(r.name),
+        realizedUsd: num(r.realized_pnl_usd),
+        unrealizedUsd: num(r.unrealized_pnl_usd),
+        averageBuyPriceUsd: num(r.average_buy_price_usd),
+        averageSellPriceUsd: num(r.average_sell_price_usd),
+        totalBuyCount: num(r.total_buy_count),
+        totalSellCount: num(r.total_sell_count),
+        totalBuyUsd: num(r.total_buy_usd),
+        totalSellUsd: num(r.total_sell_usd),
+      }
+    }),
   }
 }
 

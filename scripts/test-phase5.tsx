@@ -205,7 +205,7 @@ function renderWalletPanel(adapter: DummyReadOnlyAdapter): string {
     <ConnectionProvider endpoint={RPC_ENDPOINT}>
       <WalletProvider wallets={[adapter]}>
         <WalletModalProvider>
-          <WalletPanel />
+          <WalletPanel mint={null} />
         </WalletModalProvider>
       </WalletProvider>
     </ConnectionProvider>,

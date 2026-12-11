@@ -136,7 +136,7 @@ function App() {
         loading={state.kind === 'loading'}
       />
 
-      <WalletPanel />
+      <WalletPanel mint={currentMemo?.token.mint ?? null} />
 
       {state.kind === 'loading' && (
         <p className="loading" role="status">

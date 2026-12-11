@@ -1,1 +1,1 @@
-{"$schema":"https://openapi.vercel.sh/vercel.json","functions":{"api/dd.ts":{"maxDuration":30}},"rewrites":[{"destination":"/index.html","source":"/((?!api/).*)"}]}
+{"$schema":"https://openapi.vercel.sh/vercel.json","functions":{"api/dd.ts":{"maxDuration":30},"api/wallet.ts":{"maxDuration":30}},"rewrites":[{"destination":"/index.html","source":"/((?!api/).*)"}]}

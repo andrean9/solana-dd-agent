@@ -180,9 +180,39 @@ export interface WalletBalances {
   holdings: WalletHolding[]
 }
 
+/**
+ * One entry of the W2 `token_stats` array (docs.coingecko.com/reference/
+ * wallet-pnl, verified live 11 Des 2026): per-token realized/unrealized
+ * PnL plus the trade history behind it. `unrealizedUsd` is null when the
+ * wallet holds none of the token any more.
+ */
+export interface WalletTokenPnl {
+  address: string
+  symbol: string | null
+  name: string | null
+  realizedUsd: number | null
+  unrealizedUsd: number | null
+  averageBuyPriceUsd: number | null
+  averageSellPriceUsd: number | null
+  totalBuyCount: number | null
+  totalSellCount: number | null
+  totalBuyUsd: number | null
+  totalSellUsd: number | null
+}
+
+/**
+ * W2 wallet PnL (all-time, across the requested networks only — here:
+ * Solana). Totals are wallet-wide; `tokenStats` carries the per-token
+ * breakdown the ownership panel matches by mint address. When a wallet
+ * has no trade history, the API answers 200 with totals 0 and an empty
+ * `token_stats` — that is "PnL tidak dapat dihitung", not a zero PnL
+ * (verified live 11 Des 2026 on a top JUP holder).
+ */
 export interface WalletPnl {
   realizedUsd: number | null
   unrealizedUsd: number | null
+  totalTokens: number | null
+  tokenStats: WalletTokenPnl[]
 }
 
 /** Response of GET /key: plan + quota for the Analyst key. */
