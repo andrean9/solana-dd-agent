@@ -321,6 +321,11 @@ async function main() {
     fixtureSources(),
   )
   check('bad mint rejected', badMint.ok === false && badMint.error === 'invalid_input')
+  // Fase 8 QA: a bad mint reports the mint, not the wallet address.
+  check(
+    'bad mint reason names the mint',
+    badMint.ok === false && badMint.reason === 'Alamat mint Solana tidak valid.',
+  )
   const missing = await handleWallet({}, fixtureSources())
   check('missing fields rejected', missing.ok === false && missing.error === 'invalid_input')
 

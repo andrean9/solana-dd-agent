@@ -163,10 +163,15 @@ test('pro tokenPools: 3 pools, first has reserve', async () => {
   assert.ok(pools[0]?.reserveUsd !== null && (pools[0]?.reserveUsd ?? 0) > 0)
 })
 
-test('pro poolOhlcv: 30 rows, 6-number candles', async () => {
+test('pro poolOhlcv: 30 rows, 6-number candles, chronological', async () => {
   const rows = await pro.poolOhlcv(JUP_POOL, 'day', 1, 30)
   assert.equal(rows.length, 30)
-  assert.equal(rows[0]?.[0], 1796947200)
+  // Fase 8 QA: the API returns newest-first; the parser normalises to
+  // ascending (oldest first, newest last) — memo 24h high/low and the
+  // sparkline both read the LAST row as the current day.
+  assert.equal(rows[0]?.[0], 1794441600) // 2026-11-12 (oldest)
+  assert.equal(rows[29]?.[0], 1796947200) // 2026-12-11 (newest)
+  assert.ok(rows.every((r, i) => i === 0 || (rows[i - 1]?.[0] ?? 0) < r[0]))
   assert.ok(rows.every((r) => r.length === 6 && r.every((v) => Number.isFinite(v))))
 })
 
@@ -344,6 +349,9 @@ test('gt tokenInfo + pools + ohlcv parse', async () => {
   assert.equal(pools.length, 3)
   const rows = await gt.poolOhlcv(JUP_POOL, 'day', 1, 30)
   assert.ok(rows.length >= 1)
+  // Fase 8 QA: GT rows are chronological too (parser sorts ascending).
+  assert.ok(rows.every((r, i) => i === 0 || (rows[i - 1]?.[0] ?? 0) < r[0]))
+  assert.equal(rows[rows.length - 1]?.[0], 1796947200) // newest = 2026-12-11
 })
 
 test('gt search/coin throw not_available', async () => {

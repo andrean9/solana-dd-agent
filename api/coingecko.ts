@@ -337,10 +337,18 @@ export function parsePools(raw: unknown): PoolSummary[] {
 export function parseOhlcv(raw: unknown): OhlcvRow[] {
   const attrs = asRecord(asRecord(asRecord(raw).data).attributes)
   const list = asArray(attrs.ohlcv_list)
+  // Fase 8 QA: both the Pro and the GeckoTerminal API return ohlcv_list
+  // NEWEST-FIRST (fixture first row 2026-12-11, last row 2026-11-12).
+  // Consumers (memo 24h high/low, sparkline closes) assume chronological
+  // order, so normalise here — ascending by timestamp — instead of
+  // trusting the wire order. Before this fix the memo's "24h high/low"
+  // silently showed the OLDEST candle (11 Nov: $0,2686/$0,2517) while the
+  // price was $0,19.
   return list
     .map((row) => (Array.isArray(row) ? row.map((v) => num(v)) : []))
     .filter((row): row is OhlcvRow => row.length === 6 && row.every((v) => v !== null))
     .map((row) => row as unknown as OhlcvRow)
+    .sort((a, b) => a[0] - b[0])
 }
 
 export function parseTopHolders(raw: unknown): TopHolders {

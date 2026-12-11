@@ -43,6 +43,7 @@ interface VercelResponse {
 import { resolveToken, type ResolvedCandidate } from './resolve.ts'
 import { fetchTokenBundle, type TokenBundle } from './pipeline.ts'
 import { createSources, type SourceSet } from './coingecko.ts'
+import { ValidationError } from './security.ts'
 import { SourceLog } from './evidence.ts'
 import { validateSnapshot } from './snapshot.ts'
 import { diffSellWatch, type SellWatchResult } from './sellwatch.ts'
@@ -141,6 +142,11 @@ export async function handleDd(
   try {
     resolved = await resolveToken(query, sources, sourceLog)
   } catch (err) {
+    // Invalid user input is a client error (400), not a server failure —
+    // same convention as /api/wallet. Upstream failures stay 500.
+    if (err instanceof ValidationError) {
+      return { ok: false, error: 'invalid_input', reason: err.message }
+    }
     return {
       ok: false,
       error: 'resolve_failed',
@@ -264,7 +270,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
   const result = await handleDd(body)
   if (!result.ok) {
-    const status = result.error === 'ambiguous' ? 200 : result.error === 'not_found' ? 404 : 500
+    const status =
+      result.error === 'ambiguous'
+        ? 200
+        : result.error === 'not_found'
+          ? 404
+          : result.error === 'invalid_input'
+            ? 400
+            : 500
     res.status(status).json(result)
     return
   }

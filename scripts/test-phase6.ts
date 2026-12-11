@@ -412,11 +412,25 @@ async function main() {
         'bin',
         'gemini_api.py',
       )
-      const raw = execFileSync(
-        'python3',
-        [helper, 'generate', '--model', 'gemini-flash-latest', fullPrompt],
-        { encoding: 'utf-8', timeout: 60_000 },
-      )
+      // Fase 8 QA: the live Gemini call occasionally 503s (transient
+      // upstream overload) — retry ONCE after 5 s. Two failures in a row
+      // fail the check honestly; the product itself never depends on
+      // this call (template fallback), only this live check does.
+      let raw: string | null = null
+      let lastErr: unknown = null
+      for (let attempt = 0; attempt < 2 && raw === null; attempt++) {
+        try {
+          raw = execFileSync(
+            'python3',
+            [helper, 'generate', '--model', 'gemini-flash-latest', fullPrompt],
+            { encoding: 'utf-8', timeout: 60_000 },
+          )
+        } catch (err) {
+          lastErr = err
+          if (attempt === 0) await new Promise((r) => setTimeout(r, 5000))
+        }
+      }
+      if (raw === null) throw lastErr
       const out = JSON.parse(raw) as {
         model: string
         text: string

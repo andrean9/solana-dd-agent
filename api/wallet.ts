@@ -236,10 +236,24 @@ export async function handleWallet(
     walletAddress = validateSolanaAddress(
       typeof body.walletAddress === 'string' ? body.walletAddress : '',
     )
-    mint = validateSolanaAddress(typeof body.mint === 'string' ? body.mint : '')
   } catch (err) {
     if (err instanceof ValidationError) {
       return { ok: false, error: 'invalid_input', reason: err.message }
+    }
+    throw err
+  }
+  try {
+    // Mint validated separately so a bad/missing mint does not report the
+    // wallet-address message (Fase 8 QA: the old code reused one message
+    // for both fields).
+    mint = validateSolanaAddress(typeof body.mint === 'string' ? body.mint : '')
+  } catch (err) {
+    if (err instanceof ValidationError) {
+      return {
+        ok: false,
+        error: 'invalid_input',
+        reason: 'Alamat mint Solana tidak valid.',
+      }
     }
     throw err
   }

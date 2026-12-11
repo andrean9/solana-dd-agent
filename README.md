@@ -5,14 +5,34 @@ memo where **every number links back to its data source**. Built for the
 [Long Tail hackathon](https://superteam.fun/earn/hackathon/long-tail) (CoinGecko API ×
 Superteam), track **AI Agents**.
 
-> **Status: Phase 7 done — wallet ownership panel (W1 balances + W2 PnL).**
+> **Status: Phase 8 done — QA + competitive polish.**
 > The memo renders in the browser with clickable `[n]` citations, a Sources
 > panel, Sell Watch, LLM "Analisis Agen" (Gemini, validated per sentence),
 > and read-only wallet connect (Phantom/Solflare, no signing) with a
 > per-token ownership panel: balance, USD value, share of the Solana wallet
 > value, and per-token PnL when CoinGecko has trade history for it.
-> Next: Phase 8 (QA + competitive polish). Submission deadline:
+> Phase 8 verified the whole suite from scratch (fixture + live), fixed
+> two real bugs found by visual QA (see below), and took the screenshots
+> in `docs/screenshots/`.
+> Next: Phase 9 (deploy final, video, submit — needs the owner's separate
+> go-ahead). Submission deadline:
 > **16 Dec 2026, 06:59 WIB** (15 Dec 2026, 23:59 UTC).
+
+## Screenshots
+
+Captured 11 Dec 2026 from the local dev server (keyless Demo +
+GeckoTerminal) with a headless browser — real live data, no mocks:
+
+- **JUP memo (desktop):** `docs/screenshots/memo-jup-desktop.png` — all
+  six sections, flags, sparkline, citations, Sources panel.
+- **bob memo (desktop):** `docs/screenshots/memo-bob-desktop.png` — the
+  unlisted-token path: onchain sections work, coin/peers honestly
+  "tidak tersedia".
+- **JUP memo (mobile, 390px):** `docs/screenshots/memo-jup-mobile.png` —
+  single column, no overflow.
+
+Deep links work too: `/?token=JUP` or `/?token=<mint>` opens that
+token's memo directly.
 
 ## Demo
 
@@ -107,7 +127,7 @@ The memo is built entirely from CoinGecko API data through three adapters in
 
 Adapters are verified against fixtures of real Pro API responses
 (`api/fixtures/`, Jupiter/JUP, captured 11 Dec 2026): `npm run test:adapters`
-(30 checks, no network, no key) and `npm run smoke` (live GeckoTerminal,
+(33 checks, no network, no key) and `npm run smoke` (live GeckoTerminal,
 no key). Pro also exposes `/key` (plan + quota) for quota monitoring. Backend hardening (`api/security.ts`, SPEC §4.2): input validation
 (mint vs ticker), endpoint allowlist, per-IP rate limit (60/min), TTL cache,
 and error sanitization so no key ever reaches a log or the browser. Every
@@ -141,18 +161,27 @@ missing value is shown as "not available".
   still gets a full onchain bundle with coin-level sections marked
   unavailable.
 - **Tests:** `npm run test:resolve` (10 fixture checks, no network) and
-  `npm run test:resolve -- --live` (8 live checks on Demo +
+  `npm run test:resolve -- --live` (18 live checks on Demo +
   GeckoTerminal, no key: JUP/BONK/TRUMP resolve, DOG opens the picker,
   DOGE resolves, random mint is not found, JUP bundle + long-tail
   DOGE bundle). `npm run smoke` also verifies JUP resolution live.
-- **Tests (phases 3–7):** `npm run test:phase3` (64 fixture + 66 live
+- **Tests (phases 3–7):** `npm run test:phase3` (67 fixture + 69 live
   checks: risk engine + Sell Watch), `npm run test:phase4` (48 fixture +
   55 live: evidence & citations), `npm run test:phase5` (48 fixture +
   51 live: UI SSR renders + dummy read-only wallet adapter),
   `npm run test:phase6` (39 fixture + 44 live: LLM synthesis + per-sentence
-  validation, 1 real Gemini call), `npm run test:phase7` (53 fixture +
-  55 live: wallet ownership W1 + PnL W2, incl. the live-verified parser
+  validation, 1 real Gemini call), `npm run test:phase7` (54 fixture +
+  56 live: wallet ownership W1 + PnL W2, incl. the live-verified parser
   fix for `price_usd` / `h24_price_change_percentage`).
+- **Tests (phase 8):** full QA from scratch — every suite above, fixture
+  + live, plus HTTP end-to-end on the dev server (`/api/dd` JUP / bob /
+  DOG picker / invalid input → 400, `/api/wallet` valid / invalid /
+  wrong method) and real-browser screenshots. Two bugs found and fixed
+  here: (1) `parseOhlcv` assumed chronological rows, but the API returns
+  newest-first — the memo's "24h high/low" silently showed the oldest
+  candle (11 Nov) and the OHLCV-fallback sparkline was time-reversed;
+  (2) `App.css` was rewritten in phase 5 but never imported, so the page
+  rendered unstyled. Both have regression tests.
 
 ## How Solana is used
 

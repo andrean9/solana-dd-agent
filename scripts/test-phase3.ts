@@ -456,9 +456,24 @@ async function main() {
   if (ddOk.ok) {
     check('memo token mint matches', ddOk.memo.token.mint === MINT)
     check('memo has sections', ddOk.memo.sections.length === 6)
+    // Fase 8 QA (regression): 24h high/low must come from the NEWEST
+    // candle (fixture 2026-12-11: high $0,195442 / low $0,187453), not
+    // the oldest (2026-11-12: $0,268628 / $0,251736). The API returns
+    // rows newest-first; the parser now sorts them chronological.
+    const high24 = ddOk.memo.derived.find((d) => d.label === 'Harga tertinggi 24 jam')
+    const low24 = ddOk.memo.derived.find((d) => d.label === 'Harga terendah 24 jam')
+    check('24h high is the newest candle high', high24?.value === '$0,195442')
+    check('24h low is the newest candle low', low24?.value === '$0,187453')
   }
   const ddBad = await handleDd({ query: 'definitely-not-a-token-xyz' }, fixtureSources())
   check('handleDd returns not_found for garbage', ddBad.ok === false)
+  // Fase 8 QA: invalid input is a client error (invalid_input → HTTP 400),
+  // not a server failure.
+  const ddInvalid = await handleDd({ query: '!!!' }, fixtureSources())
+  check(
+    'handleDd returns invalid_input for bad format',
+    ddInvalid.ok === false && ddInvalid.error === 'invalid_input',
+  )
 
   // --- Live mode ---------------------------------------------------------------
   if (LIVE) {

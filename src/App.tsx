@@ -7,7 +7,7 @@
  * mint (or the same token being refreshed), and the fresh snapshot from
  * each memo is stored for the next refresh.
  */
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type {
   DdResult,
   MemoDocument,
@@ -53,8 +53,19 @@ function storeSnapshot(memo: MemoDocument): void {
   }
 }
 
+function readTokenParam(): string {
+  try {
+    if (typeof window === 'undefined') return ''
+    return new URLSearchParams(window.location.search).get('token') ?? ''
+  } catch {
+    return ''
+  }
+}
+
 function App() {
-  const [input, setInput] = useState('')
+  // Deep link (Fase 8): `?token=JUP` pre-fills the input at render time
+  // (lazy initializer — no setState-in-effect).
+  const [input, setInput] = useState(readTokenParam)
   const [state, setState] = useState<ViewState>({ kind: 'idle' })
   const [lastQuery, setLastQuery] = useState('')
 
@@ -62,6 +73,18 @@ function App() {
     async (query: string, currentMemo: MemoDocument | null) => {
       const q = query.trim()
       if (q === '') return
+      // Deep link (Fase 8): the memo URL stays shareable — `?token=JUP`
+      // opens that token's memo directly, useful for the demo video and
+      // for judges. Best effort only; never blocks the memo.
+      try {
+        window.history.replaceState(
+          null,
+          '',
+          `?token=${encodeURIComponent(q)}`,
+        )
+      } catch {
+        // Non-browser render — ignore.
+      }
       setLastQuery(q)
       setState({ kind: 'loading' })
       // Previous snapshot only when re-analysing the SAME token: by mint
@@ -118,6 +141,25 @@ function App() {
   const refresh = useCallback(() => {
     if (currentMemo) void analyze(currentMemo.token.mint, currentMemo)
   }, [analyze, currentMemo])
+
+  // Deep link (Fase 8): `?token=JUP` (or a mint address) auto-runs the
+  // analysis on load. Guarded so StrictMode's double effect in dev only
+  // fires once; the memo cache + rate limit make a duplicate harmless
+  // anyway. The input itself is pre-filled by the lazy initializer above,
+  // so this effect only triggers the fetch.
+  const autoRan = useRef(false)
+  useEffect(() => {
+    if (autoRan.current) return
+    autoRan.current = true
+    const token = readTokenParam()
+    if (token.trim() !== '') {
+      // Scheduled, not called synchronously: the fetch's setState must
+      // not run inside the effect body (cascading render). The memo
+      // fetch is async anyway; queueMicrotask only moves the trigger
+      // past the commit phase.
+      queueMicrotask(() => void analyze(token.trim(), null))
+    }
+  }, [analyze])
 
   return (
     <main className="page">
