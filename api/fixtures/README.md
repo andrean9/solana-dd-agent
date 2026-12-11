@@ -40,3 +40,14 @@ generic-api-key rule; never put a real key in a fixture.
   Project", Ethereum) than the Solana JUP token. Never guess a coin id from
   a ticker — always use `coingecko_coin_id` from token info/data.
 - No response carries rate-limit headers; quota is read via `/key`.
+- Fase 2 (resolution, live 11 Des 2026): `/search` exact-symbol matches
+  must be verified via `detail_platforms.solana.contract_address`
+  (fixtures `pro/coin-jupiter-exchange-solana.json`,
+  `pro/coin-bonk.json`, `pro/coin-dogecoin.json`,
+  `pro/coin-official-trump.json`). Live: JUP resolves to
+  `jupiter-exchange-solana`; BONK to `bonk`; TRUMP to `official-trump`;
+  DOG is genuinely ambiguous (two Solana DOG coins — picker, never
+  auto-pick); DOGE resolves to the Solana memecoin
+  `department-of-government-efficiency` (Dogecoin itself has no Solana
+  contract). M1's included top pools already carry `transactions.h24`,
+  so L1 is only a fallback when M1 returns no pools.

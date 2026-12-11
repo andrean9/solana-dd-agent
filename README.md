@@ -68,6 +68,37 @@ number in the memo carries a citation `[n]` pointing at the exact API call,
 fetch time, and raw value in the Sources panel. No number is invented; a
 missing value is shown as "not available".
 
+### Core pipeline (phase 2)
+
+`api/resolve.ts` turns user input into a canonical mint address, then
+`api/pipeline.ts` fetches the full data bundle for the memo:
+
+- **Resolution (R1/R2/R3):** a mint address is validated via token info
+  (404 → "not found"). A ticker goes through `/search`, then each exact
+  symbol/name match is verified via `GET /coins/{id}` — the Solana
+  contract must come back from `detail_platforms.solana`. A candidate
+  with no Solana contract (e.g. coin id `jupiter`, the Ethereum "Jupiter
+  Project") is rejected, never auto-picked. One verified match resolves;
+  several matches open a picker, never an auto-pick. When search yields
+  no Solana candidate, pool search (`network=solana`) checks the base AND
+  quote token of the top pools for an exact-symbol match.
+- **Fetch bundle:** token info, token data (+ top pools), top holders
+  (40), holders chart, coin data, market chart, pools, OHLCV, and
+  category peers run in parallel (≤10 calls per memo; categories cached
+  1h). M1's included top pools already carry `transactions.h24`, so the
+  pools endpoint is only called when M1 returns none. Peers come from
+  the coin's first category, paginated until 5 are collected, with
+  stablecoins and the token itself filtered out. Every section carries
+  its own status (`ok` / `unavailable` / `failed`), so one failing
+  endpoint never kills the memo — and a token with no CoinGecko listing
+  still gets a full onchain bundle with coin-level sections marked
+  unavailable.
+- **Tests:** `npm run test:resolve` (10 fixture checks, no network) and
+  `npm run test:resolve -- --live` (8 live checks on Demo +
+  GeckoTerminal, no key: JUP/BONK/TRUMP resolve, DOG opens the picker,
+  DOGE resolves, random mint is not found, JUP bundle + long-tail
+  DOGE bundle). `npm run smoke` also verifies JUP resolution live.
+
 ## How Solana is used
 
 *(Filled in as phases 2–5 land.)* Three layers:

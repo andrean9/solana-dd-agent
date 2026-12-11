@@ -369,6 +369,21 @@ export function parseHoldersChart(raw: unknown): HoldersChartPoint[] {
     .map(([at, count]) => ({ at, count: num(count) ?? 0 }))
 }
 
+export function parseCoinSolanaMint(raw: unknown): string | null {
+  // Resolution (SPEC §2.1, R13): the Solana contract address of a coin is
+  // the proof a /search candidate is the Solana token we want. Read it from
+  // detail_platforms.solana.contract_address, falling back to
+  // platforms.solana. Returns null when the coin has no Solana contract —
+  // that candidate is NOT a Solana token, never auto-picked.
+  const r = asRecord(raw)
+  const detail = asRecord(r.detail_platforms)
+  const solanaDetail = asRecord(detail.solana)
+  const byDetail = str(solanaDetail.contract_address)
+  if (byDetail) return byDetail
+  const platforms = asRecord(r.platforms)
+  return str(platforms.solana)
+}
+
 export function parseCoin(raw: unknown): CoinData {
   const r = asRecord(raw)
   const md = asRecord(r.market_data)
@@ -526,6 +541,8 @@ export interface CoinGeckoSource {
   topHolders(mint: string, holders?: number): Promise<TopHolders>
   holdersChart(mint: string): Promise<HoldersChartPoint[]>
   coin(id: string): Promise<CoinData>
+  /** Solana contract address of a coin, or null when it has none (R13). */
+  coinSolanaMint(id: string): Promise<string | null>
   marketChart(id: string, days?: number): Promise<MarketChart>
   categories(): Promise<Category[]>
   markets(categoryId: string, page?: number, perPage?: number): Promise<Peer[]>
@@ -634,6 +651,17 @@ export class ProAdapter implements CoinGeckoSource {
 
   async coin(id: string): Promise<CoinData> {
     return parseCoin(
+      await this.get(`/coins/${encodeURIComponent(id)}`, {
+        localization: 'false',
+        tickers: 'false',
+        community_data: 'false',
+        developer_data: 'false',
+      }),
+    )
+  }
+
+  async coinSolanaMint(id: string): Promise<string | null> {
+    return parseCoinSolanaMint(
       await this.get(`/coins/${encodeURIComponent(id)}`, {
         localization: 'false',
         tickers: 'false',
@@ -759,6 +787,17 @@ export class DemoAdapter implements CoinGeckoSource {
     )
   }
 
+  async coinSolanaMint(id: string): Promise<string | null> {
+    return parseCoinSolanaMint(
+      await this.get(`/coins/${encodeURIComponent(id)}`, {
+        localization: 'false',
+        tickers: 'false',
+        community_data: 'false',
+        developer_data: 'false',
+      }),
+    )
+  }
+
   async marketChart(id: string, days = 30): Promise<MarketChart> {
     return parseMarketChart(
       await this.get(`/coins/${encodeURIComponent(id)}/market_chart`, {
@@ -864,6 +903,10 @@ export class GeckoTerminalAdapter implements CoinGeckoSource {
 
   async coin(_id: string): Promise<CoinData> {
     throw notAvailable('geckoterminal', 'coin data (use Pro or Demo)')
+  }
+
+  async coinSolanaMint(_id: string): Promise<string | null> {
+    throw notAvailable('geckoterminal', 'coin platforms (use Pro or Demo)')
   }
 
   async marketChart(_id: string, _days = 30): Promise<MarketChart> {
