@@ -18,7 +18,7 @@ name: Watch Check (scheduled watchlist)
 
 on:
   schedule:
-    - cron: '0 * * * *'
+    - cron: '17 * * * *'
   workflow_dispatch:
 
 # Serialize runs: an hourly run must never overlap a manual one —
