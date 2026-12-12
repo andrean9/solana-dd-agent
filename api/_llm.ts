@@ -23,11 +23,15 @@
  *      issues, with an honest "template" label.
  *
  * Transport: plain `fetch` to the Gemini REST endpoint
- * (generativelanguage.googleapis.com), `thinkingBudget: 0`, one attempt
- * on the primary model and one on the fallback model. No new
- * dependency: the SDK (@google/genai, named in SPEC §4.2) is the same
- * REST call behind a large package; the repo's minimal-dependency
- * principle (see the @vercel/node removal in Fase 3) applies here.
+ * (generativelanguage.googleapis.com), one attempt on the primary
+ * model and one on the fallback model (HTTP errors only — a timeout
+ * goes straight to template so the 30 s function budget holds). No
+ * `thinkingConfig`: it is the prime suspect for the 400 the lite model
+ * answered on the live deploy (Fase 9), and it did not stop the flash
+ * alias from timing out. No new dependency: the SDK (@google/genai,
+ * named in SPEC §4.2) is the same REST call behind a large package;
+ * the repo's minimal-dependency principle (see the @vercel/node
+ * removal in Fase 3) applies here.
  */
 import type { MemoDocument, MemoAnalysis } from './_memo.ts'
 
@@ -54,11 +58,13 @@ const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models'
 // Alias models, not pinned versions (Fase 9, 12 Des 2026): the pinned
 // gemini-2.5-flash / gemini-2.5-flash-lite answered 404 for the key in
 // the Vercel dashboard, while the *-latest aliases are the free-tier
-// models verified live for this project. Env GEMINI_MODEL /
-// GEMINI_FALLBACK_MODEL still override.
-const DEFAULT_MODEL = 'gemini-flash-latest'
-const DEFAULT_FALLBACK_MODEL = 'gemini-flash-lite-latest'
-const LLM_TIMEOUT_MS = 15_000
+// models verified live for this project. Lite is PRIMARY: the flash
+// alias timed out at 15 s on the live deploy (memo 16.7 s — too close
+// to the 30 s function limit), lite is the fast model. Env
+// GEMINI_MODEL / GEMINI_FALLBACK_MODEL still override.
+const DEFAULT_MODEL = 'gemini-flash-lite-latest'
+const DEFAULT_FALLBACK_MODEL = 'gemini-flash-latest'
+const LLM_TIMEOUT_MS = 12_000
 // 4096, not 1200 (Fase 9): the *-latest aliases think before answering
 // and thinking tokens count against the output budget — 1200 could
 // truncate the JSON reply mid-object.
@@ -454,7 +460,6 @@ async function callGeminiModel(
           contents: [{ role: 'user', parts: [{ text: prompt.user }] }],
           generationConfig: {
             responseMimeType: 'application/json',
-            thinkingConfig: { thinkingBudget: 0 },
             temperature: 0.2,
             maxOutputTokens: MAX_OUTPUT_TOKENS,
           },
@@ -520,9 +525,9 @@ export function createGeminiClient(
         return { text, model }
       } catch (err) {
         primaryError = err
-        // No fallback after a timeout: it already burned the 15 s LLM
+        // No fallback after a timeout: it already burned the LLM time
         // budget, and a second call risks the 30 s function limit
-        // (live memo measured 16.5 s with timeout + fallback, Fase 9).
+        // (live memo measured 16.7 s with a 15 s timeout, Fase 9).
         // The template issues instead, with the reason recorded.
         if (err instanceof LlmError && err.kind === 'timeout') throw err
       }

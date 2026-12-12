@@ -433,10 +433,10 @@ async function main() {
       `got=${combined}`,
     )
     check(
-      'client calls *-latest alias models',
+      'client calls *-latest alias models (lite primary)',
       calledUrls.length === 2 &&
-        calledUrls[0].includes('/gemini-flash-latest:generateContent') &&
-        calledUrls[1].includes('/gemini-flash-lite-latest:generateContent'),
+        calledUrls[0].includes('/gemini-flash-lite-latest:generateContent') &&
+        calledUrls[1].includes('/gemini-flash-latest:generateContent'),
       `urls=${calledUrls.join(' | ')}`,
     )
     // Google's error message detail is carried into the combined error.
