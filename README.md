@@ -5,7 +5,10 @@ memo where **every number links back to its data source**. Built for the
 [Long Tail hackathon](https://superteam.fun/earn/hackathon/long-tail) (CoinGecko API ×
 Superteam), track **AI Agents**.
 
-> **Status: Phase 10 + 11 + 12 done — mode otonom + penutup rank 1 + otonomi beneran.**
+**▶ Live demo: https://solana-dd-agent-five.vercel.app** — no sign-up, no
+key needed; try `JUP`, or the one-click unlisted-token example (`bob`).
+
+> **Status: Phase 9 deployed — live demo on Vercel (Hobby, free).**
 > The memo renders in the browser with clickable `[n]` citations, a Sources
 > panel, Sell Watch, LLM "Analisis Agen" (Gemini, validated per sentence),
 > and read-only wallet connect (Phantom/Solflare, no signing) with a
@@ -22,9 +25,11 @@ Superteam), track **AI Agents**.
 > server" — the repo is public, so Actions minutes are free. Phase 8
 > verified the whole suite from scratch (fixture + live), fixed two real
 > bugs found by visual QA (see below), and took the screenshots in
-> `docs/screenshots/`.
-> Next: Phase 9 (deploy final, video, submit — needs the owner's separate
-> go-ahead). Submission deadline:
+> `docs/screenshots/`. Phase 9 deployed the app to Vercel (team
+> "Musang King", Hobby) with `COINGECKO_API_KEY` + `GEMINI_API_KEY` as
+> dashboard environment variables — the live demo runs the full memo
+> (holders, Sell Watch, LLM analysis) for any visitor, no key needed.
+> Submission deadline:
 > **16 Dec 2026, 06:59 WIB** (15 Dec 2026, 23:59 UTC).
 
 ## Screenshots
@@ -45,8 +50,9 @@ token's memo directly.
 
 ## Demo
 
-Open http://localhost:5173, paste a ticker (`JUP`) or a mint address, and
-press **Analisis**. The memo shows all eight sections (Identitas, Harga &
+Open the **live demo — https://solana-dd-agent-five.vercel.app** — paste a
+ticker (`JUP`) or a mint address, and press **Analisis**. (Locally:
+`npm run dev`, then http://localhost:5173.) The memo shows all eight sections (Identitas, Harga &
 Riwayat, Likuiditas & Pool, Konsentrasi Holder, Keamanan & Risiko,
 Pembanding Se-Kategori, Verifikasi Onchain (RPC), Kenapa Harganya
 Bergerak?), a 0–100 due-diligence score at the top, a 30-day price
@@ -111,13 +117,18 @@ used — one backend implementation, two runtimes.
 ## Deploy (Vercel)
 
 `vercel.json` is ready (SPA rewrites + `maxDuration: 30` for `/api/dd`).
-The owner's Vercel account is ready (team "Musang King", slug
-`musang-king`, Hobby/free). Deployment still needs the owner's separate
-go-ahead (phase 9); when it happens, set the environment variables in the
-Vercel dashboard (never in the repo):
+The app is **deployed and live** at
+https://solana-dd-agent-five.vercel.app (Vercel team "Musang King", slug
+`musang-king`, Hobby/free), imported from this repo — every push to
+`main` auto-deploys. The environment variables live in the Vercel
+dashboard (Secret, Production — never in the repo):
 
 - `COINGECKO_API_KEY` — CoinGecko Analyst key (hackathon)
 - `GEMINI_API_KEY` — Gemini API key (Google AI Studio, free tier)
+
+Shared modules in `api/` carry an underscore prefix (`api/_*.ts`) so
+Vercel counts only the real route handlers (`api/dd.ts`,
+`api/wallet.ts`) as serverless functions — the Hobby plan allows 12.
 
 ## How CoinGecko API is used
 
