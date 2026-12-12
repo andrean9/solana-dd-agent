@@ -48,6 +48,7 @@ import {
   allowedNumbers,
   buildAnalysisPrompt,
   buildFacts,
+  createGeminiClient,
   extractNumbers,
   parseAnalysisResponse,
   parseNumberToken,
@@ -404,6 +405,43 @@ async function main() {
     'handleDd with null client → template analysis',
     ddTemplate.ok === true && ddTemplate.memo.analysis?.source === 'template',
   )
+
+  // --- [9b] Gemini client: alias models + combined error ------------------------
+  // Fase 9 regression: pinned gemini-2.5-* models answered 404 for the
+  // dashboard key and the primary error was swallowed. The client must
+  // call the *-latest aliases and report BOTH failures.
+  console.log('\n[9b] Gemini client (mocked fetch)')
+  const realFetch = globalThis.fetch
+  const calledUrls: string[] = []
+  globalThis.fetch = (async (url: string) => {
+    calledUrls.push(String(url))
+    return new Response('{}', { status: 404 })
+  }) as typeof fetch
+  try {
+    const client = createGeminiClient('test-key-not-real')
+    let combined = ''
+    try {
+      await client.generate({ system: 's', user: 'u' })
+    } catch (err) {
+      combined = err instanceof Error ? err.message : ''
+    }
+    check(
+      'both models failing → combined error names both',
+      combined.includes('gemini-flash-latest') &&
+        combined.includes('gemini-flash-lite-latest') &&
+        combined.includes('404'),
+      `got=${combined}`,
+    )
+    check(
+      'client calls *-latest alias models',
+      calledUrls.length === 2 &&
+        calledUrls[0].includes('/gemini-flash-latest:generateContent') &&
+        calledUrls[1].includes('/gemini-flash-lite-latest:generateContent'),
+      `urls=${calledUrls.join(' | ')}`,
+    )
+  } finally {
+    globalThis.fetch = realFetch
+  }
 
   // --- [10] Live mode — one real Gemini call ----------------------------------------
   if (LIVE) {

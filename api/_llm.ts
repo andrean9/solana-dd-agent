@@ -51,8 +51,13 @@ export interface LlmClient {
 }
 
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models'
-const DEFAULT_MODEL = 'gemini-2.5-flash'
-const DEFAULT_FALLBACK_MODEL = 'gemini-2.5-flash-lite'
+// Alias models, not pinned versions (Fase 9, 12 Des 2026): the pinned
+// gemini-2.5-flash / gemini-2.5-flash-lite answered 404 for the key in
+// the Vercel dashboard, while the *-latest aliases are the free-tier
+// models verified live for this project. Env GEMINI_MODEL /
+// GEMINI_FALLBACK_MODEL still override.
+const DEFAULT_MODEL = 'gemini-flash-latest'
+const DEFAULT_FALLBACK_MODEL = 'gemini-flash-lite-latest'
 const LLM_TIMEOUT_MS = 15_000
 const MAX_OUTPUT_TOKENS = 1200
 
@@ -486,13 +491,26 @@ export function createGeminiClient(
 ): LlmClient {
   return {
     async generate(prompt) {
+      let primaryError: unknown
       try {
         const text = await callGeminiModel(apiKey, model, prompt)
         return { text, model }
-      } catch {
-        // One fallback attempt (SPEC §5.1): Flash-Lite on primary failure.
+      } catch (err) {
+        primaryError = err
+      }
+      // One fallback attempt (SPEC §5.1): Flash-Lite on primary failure.
+      // If the fallback also fails, BOTH errors are reported — the
+      // primary failure used to be swallowed, which hid a 404 model
+      // problem behind the fallback's error on the live deploy.
+      try {
         const text = await callGeminiModel(apiKey, fallbackModel, prompt)
         return { text, model: fallbackModel }
+      } catch (fallbackError) {
+        const primary =
+          primaryError instanceof Error ? primaryError.message : 'unknown'
+        const fallback =
+          fallbackError instanceof Error ? fallbackError.message : 'unknown'
+        throw new LlmError(`${primary}; fallback: ${fallback}`)
       }
     },
   }
