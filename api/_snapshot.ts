@@ -16,7 +16,7 @@
  * dipercaya mentah-mentah, tidak pernah membuat server crash. Mint di
  * snapshot harus cocok dengan token yang sedang dianalisis.
  */
-import type { TokenBundle } from './pipeline.ts'
+import type { TokenBundle } from './_pipeline.ts'
 
 export interface SnapshotHolder {
   address: string

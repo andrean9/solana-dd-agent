@@ -20,15 +20,15 @@
  * - The wallet address is only ever sent to CoinGecko (W1/W2); it is
  *   never stored server-side and never logged.
  */
-import { ApiError, createSources, type SourceSet } from './coingecko.ts'
-import type { WalletBalances, WalletPnl } from './types.ts'
+import { ApiError, createSources, type SourceSet } from './_coingecko.ts'
+import type { WalletBalances, WalletPnl } from './_types.ts'
 import {
   createRateLimiter,
   knownSecrets,
   sanitizeErrorMessage,
   validateSolanaAddress,
   ValidationError,
-} from './security.ts'
+} from './_security.ts'
 
 /** Minimal Vercel request/response shapes (same as api/dd.ts). */
 interface VercelRequest {

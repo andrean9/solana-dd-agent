@@ -25,10 +25,10 @@ import {
   ApiError,
   type CoinGeckoSource,
   type SourceSet,
-} from './coingecko.ts'
-import type { SourceLog, SourceMeta } from './evidence.ts'
-import type { SearchCandidate } from './types.ts'
-import { validateInput } from './security.ts'
+} from './_coingecko.ts'
+import type { SourceLog, SourceMeta } from './_evidence.ts'
+import type { SearchCandidate } from './_types.ts'
+import { validateInput } from './_security.ts'
 
 export interface ResolvedCandidate {
   coinId: string

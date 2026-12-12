@@ -61,15 +61,15 @@ import {
   ProAdapter,
   type Fetcher,
   type SourceSet,
-} from '../api/coingecko.ts'
+} from '../api/_coingecko.ts'
 import { handleDd, clearDdCache } from '../api/dd.ts'
-import { resolveToken } from '../api/resolve.ts'
+import { resolveToken } from '../api/_resolve.ts'
 import {
   fetchTokenBundle,
   clearCategoriesCache,
   type TokenBundle,
-} from '../api/pipeline.ts'
-import { computeFlags } from '../api/flags.ts'
+} from '../api/_pipeline.ts'
+import { computeFlags } from '../api/_flags.ts'
 import {
   checkMintOnChain,
   compareAuthority,
@@ -79,10 +79,10 @@ import {
   TOKEN_PROGRAM_ID,
   type RpcConnection,
   type RpcMintCheck,
-} from '../api/solana.ts'
-import { computeVerdict, verdictLabel } from '../api/verdict.ts'
-import { explainMove } from '../api/move.ts'
-import { SourceLog, type SourceEntry } from '../api/evidence.ts'
+} from '../api/_solana.ts'
+import { computeVerdict, verdictLabel } from '../api/_verdict.ts'
+import { explainMove } from '../api/_move.ts'
+import { SourceLog, type SourceEntry } from '../api/_evidence.ts'
 import { MemoView } from '../src/components/MemoView.tsx'
 import WatchlistPanel from '../src/components/WatchlistPanel.tsx'
 import { PeersTable } from '../src/components/PeersTable.tsx'

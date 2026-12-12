@@ -122,7 +122,7 @@ Vercel dashboard (never in the repo):
 ## How CoinGecko API is used
 
 The memo is built entirely from CoinGecko API data through three adapters in
-`api/coingecko.ts`, all mapping into one internal model (`api/types.ts`):
+`api/_coingecko.ts`, all mapping into one internal model (`api/_types.ts`):
 
 - **Pro** (`pro-api.coingecko.com`, Analyst key): onchain search, token info
   & data, token price, pools, OHLCV, `top_holders` (`holders=40` — `max`
@@ -139,7 +139,7 @@ The memo is built entirely from CoinGecko API data through three adapters in
 Adapters are verified against fixtures of real Pro API responses
 (`api/fixtures/`, Jupiter/JUP, captured 11 Dec 2026): `npm run test:adapters`
 (33 checks, no network, no key) and `npm run smoke` (live GeckoTerminal,
-no key). Pro also exposes `/key` (plan + quota) for quota monitoring. Backend hardening (`api/security.ts`, SPEC §4.2): input validation
+no key). Pro also exposes `/key` (plan + quota) for quota monitoring. Backend hardening (`api/_security.ts`, SPEC §4.2): input validation
 (mint vs ticker), endpoint allowlist, per-IP rate limit (60/min), TTL cache,
 and error sanitization so no key ever reaches a log or the browser. Every
 number in the memo carries a citation `[n]` pointing at the exact API call,
@@ -148,8 +148,8 @@ missing value is shown as "tidak tersedia".
 
 ### Core pipeline (phase 2)
 
-`api/resolve.ts` turns user input into a canonical mint address, then
-`api/pipeline.ts` fetches the full data bundle for the memo:
+`api/_resolve.ts` turns user input into a canonical mint address, then
+`api/_pipeline.ts` fetches the full data bundle for the memo:
 
 - **Resolution (R1/R2/R3):** a mint address is validated via token info
   (404 → "not found"). A ticker goes through `/search`, then each exact

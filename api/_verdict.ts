@@ -2,7 +2,7 @@
  * Verdict headline — one 0–100 score for the memo (SPEC §5.3.1, Fase 11).
  *
  * The score is computed ONLY from the deterministic risk flags the agent
- * already produced (api/flags.ts) — it adds no new judgement, it just
+ * already produced (api/_flags.ts) — it adds no new judgement, it just
  * makes the flag mix readable in one number for a judge scanning the
  * memo. Weights are product rules, published in SPEC + README so anyone
  * can recompute the score from the flag list:
@@ -16,7 +16,7 @@
  * names every flag that lowered the score, so the number is always
  * auditable against the Flags panel.
  */
-import type { RiskFlag } from './flags.ts'
+import type { RiskFlag } from './_flags.ts'
 
 export const VERDICT_WEIGHTS = {
   red: 20,

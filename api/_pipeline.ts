@@ -20,8 +20,8 @@
  * Every call is recorded in `sources` (SPEC §1.3.1): source id, endpoint,
  * fetch time and status, for the Fase 4 evidence panel.
  */
-import { ApiError, type SourceSet } from './coingecko.ts'
-import { SourceLog, type SourceEntry, type SourceMeta } from './evidence.ts'
+import { ApiError, type SourceSet } from './_coingecko.ts'
+import { SourceLog, type SourceEntry, type SourceMeta } from './_evidence.ts'
 import type {
   Category,
   CoinData,
@@ -33,8 +33,8 @@ import type {
   TokenIdentity,
   TokenMarket,
   TopHolders,
-} from './types.ts'
-import type { Resolution } from './resolve.ts'
+} from './_types.ts'
+import type { Resolution } from './_resolve.ts'
 
 export type SectionState = 'ok' | 'unavailable' | 'failed'
 
@@ -43,7 +43,7 @@ export interface SectionStatus {
   reason?: string
 }
 
-export type { SourceEntry } from './evidence.ts'
+export type { SourceEntry } from './_evidence.ts'
 
 export interface TokenBundle {
   mint: string

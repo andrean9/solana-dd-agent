@@ -12,8 +12,8 @@
  * peer median) are returned as raw values so renderMemo can register
  * them as derived provenance (D-entries) with their formulas.
  */
-import type { TokenBundle } from './pipeline.ts'
-import { sourceIdsForKey } from './evidence.ts'
+import type { TokenBundle } from './_pipeline.ts'
+import { sourceIdsForKey } from './_evidence.ts'
 
 export interface MoveLine {
   text: string

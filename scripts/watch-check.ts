@@ -57,20 +57,20 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, resolve, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { resolveToken } from '../api/resolve.ts'
-import { fetchTokenBundle } from '../api/pipeline.ts'
-import { ApiError, createSources, type SourceSet } from '../api/coingecko.ts'
-import { SourceLog } from '../api/evidence.ts'
-import { knownSecrets, sanitizeErrorMessage } from '../api/security.ts'
-import { validateSnapshot, type HolderSnapshot } from '../api/snapshot.ts'
-import { diffSellWatch } from '../api/sellwatch.ts'
-import { computeFlags } from '../api/flags.ts'
-import { renderMemo } from '../api/memo.ts'
+import { resolveToken } from '../api/_resolve.ts'
+import { fetchTokenBundle } from '../api/_pipeline.ts'
+import { ApiError, createSources, type SourceSet } from '../api/_coingecko.ts'
+import { SourceLog } from '../api/_evidence.ts'
+import { knownSecrets, sanitizeErrorMessage } from '../api/_security.ts'
+import { validateSnapshot, type HolderSnapshot } from '../api/_snapshot.ts'
+import { diffSellWatch } from '../api/_sellwatch.ts'
+import { computeFlags } from '../api/_flags.ts'
+import { renderMemo } from '../api/_memo.ts'
 import {
   checkMintOnChain,
   type RpcConnection,
   type RpcMintCheck,
-} from '../api/solana.ts'
+} from '../api/_solana.ts'
 import {
   buildCheckRecord,
   deriveAlerts,
@@ -78,7 +78,7 @@ import {
   type WatchAlert,
   type WatchCheckRecord,
 } from '../src/lib/watchlist.ts'
-import type { Trade } from '../api/types.ts'
+import type { Trade } from '../api/_types.ts'
 
 // Minute :17, not :00 — GitHub drops/delays scheduled runs at the top
 // of the hour under load (verified 12 Des 2026: 8+ hourly runs at :00
@@ -180,7 +180,7 @@ function sleep(ms: number): Promise<void> {
  * truncated to 200 chars — never replaced by a generic text, so a failed
  * scheduled check stays diagnosable from the committed alerts file.
  * Safe to surface: the CoinGecko key travels in a request header
- * (`x-cg-pro-api-key`, api/coingecko.ts), never in a URL, and error
+ * (`x-cg-pro-api-key`, api/_coingecko.ts), never in a URL, and error
  * messages are built from status + upstream response body only. As
  * defense-in-depth the message still passes through
  * sanitizeErrorMessage with the process's known secrets before it is

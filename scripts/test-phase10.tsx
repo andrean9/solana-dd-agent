@@ -38,10 +38,10 @@ import {
   ProAdapter,
   type Fetcher,
   type SourceSet,
-} from '../api/coingecko.ts'
+} from '../api/_coingecko.ts'
 import { handleDd, clearDdCache } from '../api/dd.ts'
-import type { HolderSnapshot } from '../api/snapshot.ts'
-import type { MemoDocument } from '../api/memo.ts'
+import type { HolderSnapshot } from '../api/_snapshot.ts'
+import type { MemoDocument } from '../api/_memo.ts'
 import {
   addWatchedToken,
   appendAlerts,

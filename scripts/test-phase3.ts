@@ -38,21 +38,21 @@ import {
   GeckoTerminalAdapter,
   type Fetcher,
   type SourceSet,
-} from '../api/coingecko.ts'
-import { resolveToken } from '../api/resolve.ts'
-import { fetchTokenBundle, type TokenBundle } from '../api/pipeline.ts'
-import { buildSnapshot, validateSnapshot, type HolderSnapshot } from '../api/snapshot.ts'
+} from '../api/_coingecko.ts'
+import { resolveToken } from '../api/_resolve.ts'
+import { fetchTokenBundle, type TokenBundle } from '../api/_pipeline.ts'
+import { buildSnapshot, validateSnapshot, type HolderSnapshot } from '../api/_snapshot.ts'
 import {
   diffSellWatch,
   matchSellTrade,
   SELL_BIG_RESERVE_PCT,
   SELL_COORDINATED_WALLETS,
   SELL_TOTAL_TOP10_PCT,
-} from '../api/sellwatch.ts'
-import { computeFlags } from '../api/flags.ts'
-import { renderMemo } from '../api/memo.ts'
+} from '../api/_sellwatch.ts'
+import { computeFlags } from '../api/_flags.ts'
+import { renderMemo } from '../api/_memo.ts'
 import { handleDd, clearDdCache } from '../api/dd.ts'
-import type { Trade } from '../api/types.ts'
+import type { Trade } from '../api/_types.ts'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const LIVE = process.argv.includes('--live')

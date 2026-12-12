@@ -40,27 +40,27 @@ interface VercelResponse {
   status(code: number): { json(body: unknown): void }
 }
 
-import { resolveToken, type ResolvedCandidate } from './resolve.ts'
-import { fetchTokenBundle, type TokenBundle } from './pipeline.ts'
-import { createSources, type SourceSet } from './coingecko.ts'
-import { ValidationError } from './security.ts'
-import { SourceLog, type RecordCallResult } from './evidence.ts'
-import { validateSnapshot } from './snapshot.ts'
-import { diffSellWatch, type SellWatchResult } from './sellwatch.ts'
-import { computeFlags } from './flags.ts'
-import { renderMemo, type MemoDocument } from './memo.ts'
+import { resolveToken, type ResolvedCandidate } from './_resolve.ts'
+import { fetchTokenBundle, type TokenBundle } from './_pipeline.ts'
+import { createSources, type SourceSet } from './_coingecko.ts'
+import { ValidationError } from './_security.ts'
+import { SourceLog, type RecordCallResult } from './_evidence.ts'
+import { validateSnapshot } from './_snapshot.ts'
+import { diffSellWatch, type SellWatchResult } from './_sellwatch.ts'
+import { computeFlags } from './_flags.ts'
+import { renderMemo, type MemoDocument } from './_memo.ts'
 import {
   checkMintOnChain,
   SOLANA_RPC_URL,
   type RpcConnection,
   type RpcMintCheck,
-} from './solana.ts'
+} from './_solana.ts'
 import {
   createGeminiClientFromEnv,
   synthesizeAnalysis,
   type LlmClient,
-} from './llm.ts'
-import type { Trade } from './types.ts'
+} from './_llm.ts'
+import type { Trade } from './_types.ts'
 
 export interface DdRequestBody {
   query?: unknown

@@ -50,8 +50,8 @@ import {
   parseWalletPnl,
   type Fetcher,
   type SourceSet,
-} from '../api/coingecko.ts'
-import type { WalletBalances } from '../api/types.ts'
+} from '../api/_coingecko.ts'
+import type { WalletBalances } from '../api/_types.ts'
 import {
   handleWallet,
   summarizeOwnership,

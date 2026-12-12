@@ -16,10 +16,10 @@
  *   - Labels come from CoinGecko; a label is not proof an address belongs
  *     to the team or a distributor.
  */
-import type { TokenBundle } from './pipeline.ts'
-import type { SellWatchResult } from './sellwatch.ts'
-import { sourceIdsForKey } from './evidence.ts'
-import { compareAuthority, type RpcMintCheck } from './solana.ts'
+import type { TokenBundle } from './_pipeline.ts'
+import type { SellWatchResult } from './_sellwatch.ts'
+import { sourceIdsForKey } from './_evidence.ts'
+import { compareAuthority, type RpcMintCheck } from './_solana.ts'
 
 export type FlagStatus = 'red' | 'yellow' | 'green' | 'neutral' | 'unknown'
 

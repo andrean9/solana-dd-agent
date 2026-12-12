@@ -5,7 +5,7 @@
  * (token info I1). This module verifies the SAME fields directly from
  * the chain via the public Solana RPC (`getAccountInfo` on the mint
  * address) and parses Token-2022 extensions. When chain and CoinGecko
- * disagree, the CHAIN wins (see `compareAuthority` + api/flags.ts) and
+ * disagree, the CHAIN wins (see `compareAuthority` + api/_flags.ts) and
  * the disagreement is shown honestly — never hidden.
  *
  * Layouts verified 11 Des 2026 against the program source:

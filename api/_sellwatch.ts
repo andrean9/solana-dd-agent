@@ -27,9 +27,9 @@
  * window edge, while staying tight enough that an unrelated trade of a
  * different size cannot confirm an event.
  */
-import type { TokenBundle } from './pipeline.ts'
-import type { Trade } from './types.ts'
-import { buildSnapshot, type HolderSnapshot } from './snapshot.ts'
+import type { TokenBundle } from './_pipeline.ts'
+import type { Trade } from './_types.ts'
+import { buildSnapshot, type HolderSnapshot } from './_snapshot.ts'
 
 export const SELL_BIG_WALLET_PCT = 25
 export const SELL_BIG_RESERVE_PCT = 5

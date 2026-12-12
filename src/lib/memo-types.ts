@@ -1,11 +1,11 @@
 /**
  * Frontend types — re-exported from the server-side memo contract
- * (api/memo.ts, api/dd.ts, api/resolve.ts). `import type` is fully erased
+ * (api/_memo.ts, api/dd.ts, api/_resolve.ts). `import type` is fully erased
  * at compile time, so no server code is bundled into the browser.
  */
-import type { MemoDocument } from '../../api/memo.ts'
+import type { MemoDocument } from '../../api/_memo.ts'
 import type { DdResult } from '../../api/dd.ts'
-import type { ResolvedCandidate } from '../../api/resolve.ts'
+import type { ResolvedCandidate } from '../../api/_resolve.ts'
 
 export type { MemoDocument, DdResult, ResolvedCandidate }
 

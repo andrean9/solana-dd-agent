@@ -1,7 +1,7 @@
 /**
  * Internal model — the SINGLE model every CoinGecko source adapter maps into
  * (SPEC §4.2, R11). Raw API shapes differ per source (Pro / Demo /
- * GeckoTerminal); nothing outside `api/coingecko.ts` may touch a raw payload.
+ * GeckoTerminal); nothing outside `api/_coingecko.ts` may touch a raw payload.
  *
  * Numbers that arrive as strings in the API (amount, percentage, value,
  * total_value_usd, price_usd on GeckoTerminal) are parsed to `number | null`

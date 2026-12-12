@@ -37,18 +37,18 @@ import {
   ProAdapter,
   type Fetcher,
   type SourceSet,
-} from '../api/coingecko.ts'
-import { SourceLog } from '../api/evidence.ts'
-import { resolveToken } from '../api/resolve.ts'
+} from '../api/_coingecko.ts'
+import { SourceLog } from '../api/_evidence.ts'
+import { resolveToken } from '../api/_resolve.ts'
 import {
   clearCategoriesCache,
   fetchTokenBundle,
   type TokenBundle,
-} from '../api/pipeline.ts'
-import { buildSnapshot, type HolderSnapshot } from '../api/snapshot.ts'
-import { diffSellWatch } from '../api/sellwatch.ts'
-import { computeFlags } from '../api/flags.ts'
-import { renderMemo, type MemoDocument } from '../api/memo.ts'
+} from '../api/_pipeline.ts'
+import { buildSnapshot, type HolderSnapshot } from '../api/_snapshot.ts'
+import { diffSellWatch } from '../api/_sellwatch.ts'
+import { computeFlags } from '../api/_flags.ts'
+import { renderMemo, type MemoDocument } from '../api/_memo.ts'
 import { handleDd, clearDdCache } from '../api/dd.ts'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))

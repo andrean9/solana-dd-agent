@@ -41,8 +41,8 @@ import {
   ProAdapter,
   type Fetcher,
   type SourceSet,
-} from '../api/coingecko.ts'
-import { type MemoDocument } from '../api/memo.ts'
+} from '../api/_coingecko.ts'
+import { type MemoDocument } from '../api/_memo.ts'
 import { handleDd, clearDdCache } from '../api/dd.ts'
 import {
   allowedNumbers,
@@ -58,7 +58,7 @@ import {
   type Fact,
   type LlmClient,
   type LlmResponse,
-} from '../api/llm.ts'
+} from '../api/_llm.ts'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const LIVE = process.argv.includes('--live')

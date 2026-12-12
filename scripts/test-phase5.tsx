@@ -47,8 +47,8 @@ import {
   ProAdapter,
   type Fetcher,
   type SourceSet,
-} from '../api/coingecko.ts'
-import { clearCategoriesCache } from '../api/pipeline.ts'
+} from '../api/_coingecko.ts'
+import { clearCategoriesCache } from '../api/_pipeline.ts'
 import { handleDd, clearDdCache } from '../api/dd.ts'
 import App from '../src/App.tsx'
 import { WalletPanel } from '../src/components/WalletPanel.tsx'

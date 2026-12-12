@@ -3,7 +3,7 @@
  *
  * One Gemini call per memo. The LLM ONLY writes the "Analisis Agen"
  * section (plus a short narrative summary) — every number in the memo
- * itself is rendered deterministically by code (api/memo.ts), never by
+ * itself is rendered deterministically by code (api/_memo.ts), never by
  * the LLM.
  *
  * Grounding, enforced in code (not just in the prompt):
@@ -29,7 +29,7 @@
  * REST call behind a large package; the repo's minimal-dependency
  * principle (see the @vercel/node removal in Fase 3) applies here.
  */
-import type { MemoDocument, MemoAnalysis } from './memo.ts'
+import type { MemoDocument, MemoAnalysis } from './_memo.ts'
 
 export interface Fact {
   id: string

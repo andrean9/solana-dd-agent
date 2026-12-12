@@ -52,7 +52,7 @@ import {
   watchErrorReason,
   type ScheduledAlertsFile,
 } from './watch-check.ts'
-import { ApiError } from '../api/coingecko.ts'
+import { ApiError } from '../api/_coingecko.ts'
 import {
   buildCheckRecord,
   deriveAlerts,

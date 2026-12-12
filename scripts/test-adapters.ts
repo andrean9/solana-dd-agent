@@ -20,7 +20,7 @@ import {
   parseWalletPnl,
   parseTopHolders,
   type Fetcher,
-} from '../api/coingecko.ts'
+} from '../api/_coingecko.ts'
 import {
   validateInput,
   validateSolanaAddress,
@@ -28,7 +28,7 @@ import {
   createCache,
   sanitizeErrorMessage,
   ValidationError,
-} from '../api/security.ts'
+} from '../api/_security.ts'
 
 const JUP = 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN'
 const JUP_POOL = 'C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg'

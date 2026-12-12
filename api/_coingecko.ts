@@ -34,7 +34,7 @@ import type {
   Trade,
   WalletBalances,
   WalletPnl,
-} from './types.ts'
+} from './_types.ts'
 
 export type ApiErrorCode =
   | 'unauthorized'

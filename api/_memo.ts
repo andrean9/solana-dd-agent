@@ -11,19 +11,19 @@
  * If a section's data is missing, the section is rendered as "tidak
  * tersedia" with the reason — never invented numbers.
  */
-import type { TokenBundle } from './pipeline.ts'
-import type { RiskFlag } from './flags.ts'
-import type { SellWatchResult } from './sellwatch.ts'
-import type { HolderSnapshot } from './snapshot.ts'
-import type { Peer, TopHolder } from './types.ts'
+import type { TokenBundle } from './_pipeline.ts'
+import type { RiskFlag } from './_flags.ts'
+import type { SellWatchResult } from './_sellwatch.ts'
+import type { HolderSnapshot } from './_snapshot.ts'
+import type { Peer, TopHolder } from './_types.ts'
 import {
   sourceIdsForKey,
   type DerivedProvenance,
   type SourceEntry,
-} from './evidence.ts'
-import { computeVerdict, type MemoVerdict } from './verdict.ts'
-import { explainMove, type MoveExplanation } from './move.ts'
-import type { RpcMintCheck } from './solana.ts'
+} from './_evidence.ts'
+import { computeVerdict, type MemoVerdict } from './_verdict.ts'
+import { explainMove, type MoveExplanation } from './_move.ts'
+import type { RpcMintCheck } from './_solana.ts'
 
 export interface MemoSource {
   id: string
@@ -60,7 +60,7 @@ export interface MemoFlag {
 
 /**
  * LLM synthesis result (SPEC §5.2, Fase 6). Filled by api/dd.ts via
- * synthesizeAnalysis (api/llm.ts) — renderMemo leaves it null. `source`
+ * synthesizeAnalysis (api/_llm.ts) — renderMemo leaves it null. `source`
  * is honest: 'llm' only when the Gemini text survived validation,
  * 'template' when the deterministic fallback was used. `model` names
  * the model that actually answered (null in template mode).

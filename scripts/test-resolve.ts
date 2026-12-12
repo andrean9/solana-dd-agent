@@ -21,10 +21,10 @@ import {
   ProAdapter,
   createSources,
   type Fetcher,
-} from '../api/coingecko.ts'
-import { resolveToken, type Resolution } from '../api/resolve.ts'
-import { clearCategoriesCache, fetchTokenBundle } from '../api/pipeline.ts'
-import { validateInput, ValidationError } from '../api/security.ts'
+} from '../api/_coingecko.ts'
+import { resolveToken, type Resolution } from '../api/_resolve.ts'
+import { clearCategoriesCache, fetchTokenBundle } from '../api/_pipeline.ts'
+import { validateInput, ValidationError } from '../api/_security.ts'
 
 const JUP = 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN'
 const JUP_POOL = 'C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg'
@@ -104,7 +104,7 @@ function fixtureFetcher(): Fetcher {
       if (url.includes('/coins/markets')) return fixture('pro/markets-solana-ecosystem.json')
       if (url.includes(`/tokens/${JUP}?`)) return fixture('pro/token-jup.json')
       if (url.includes(`/tokens/${RANDOM_MINT}`)) {
-        const { ApiError } = await import('../api/coingecko.ts')
+        const { ApiError } = await import('../api/_coingecko.ts')
         throw new ApiError('not_found', 'CoinGecko has no such resource (HTTP 404)', 404)
       }
     }
