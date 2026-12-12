@@ -8,8 +8,8 @@ import {
 } from '@solana/wallet-adapter-wallets'
 import '@solana/wallet-adapter-react-ui/styles.css'
 import './index.css'
-// Fase 8 QA: App.css holds the whole app layout (page, header, grid,
-// panels, dark mode). It was rewritten in Fase 5 but never imported —
+// Phase 8 QA: App.css holds the whole app layout (page, header, grid,
+// panels, dark mode). It was rewritten in Phase 5 but never imported —
 // the page rendered unstyled until this import was added.
 import './App.css'
 import App from './App.tsx'

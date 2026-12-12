@@ -1,7 +1,7 @@
 /**
- * Fase 11 verification: penutup rank 1 bagian 2 (COMPARISON-RANK1 butir
- * 3–7) — cross-check Solana RPC + audit ekstensi Token-2022 + "why did
- * it move?" + verdict headline + polish bahasa.
+ * Phase 11 verification: rank-1 closer part 2 (COMPARISON-RANK1 items
+ * 3–7) — Solana RPC cross-check + Token-2022 extension audit + "why did
+ * it move?" + verdict headline + language polish.
  *
  * Usage:
  *   npm run test:phase11            # fixture mode (deterministic, offline)
@@ -11,7 +11,7 @@
  *                                   # Secure Vault, see SPEC §8.1).
  *                                   # Live RPC: the public Solana RPC did
  *                                   # not answer from this VM in 60 s on
- *                                   # 11 Des 2026 — if it does not answer
+ *                                   # 11 Dec 2026 — if it does not answer
  *                                   # here either, the live RPC checks are
  *                                   # SKIPPED with an honest warning (the
  *                                   # memo must still issue), NOT faked.
@@ -39,9 +39,9 @@
  *       still issues with the RPC section "failed", RPC skipped →
  *       section "unavailable" + unknown flag.
  *   [9] MemoView SSR — verdict band + the two new sections render;
- *       polish: "Riwayat Peringatan" / "Belum ada peringatan" /
- *       "Kapitalisasi Pasar" (no English "Alert" / "Market Cap" left
- *       in display text).
+ *       polish: "Alert History" / "No alerts yet" /
+ *       "Market cap" (no Indonesian "Riwayat Peringatan" /
+ *       "Kapitalisasi Pasar" left in display text).
  *   [10] Live mode — JUP + bob memos issue with 8 sections and a
  *       verdict; when the live RPC answers, the chain values are
  *       reported and the rpc-verified/mismatch flag is asserted
@@ -182,7 +182,7 @@ function fixtureSources(): SourceSet {
   }
 }
 
-// --- Mint account builders (SPEC §3.3 layout, verified 11 Des 2026) --------
+// --- Mint account builders (SPEC §3.3 layout, verified 11 Dec 2026) --------
 function writeCOption(buf: Buffer, off: number, authority: string | null) {
   if (authority === null) {
     buf.writeUInt32LE(0, off)
@@ -377,7 +377,7 @@ async function main() {
   )
   check(
     'unknown extension type kept with null detail',
-    byType.get(99)?.name === 'Ekstensi 99' && byType.get(99)?.detail === null,
+    byType.get(99)?.name === 'Extension 99' && byType.get(99)?.detail === null,
   )
   // Truncated TLV tail: a declared 64-byte TransferHook with only 10 bytes
   // present must not break the parse (base fields still returned).
@@ -457,7 +457,7 @@ async function main() {
   const missing = await checkMintOnChain(MINT, stubConnection(null))
   check(
     'missing account → unavailable',
-    missing.status === 'unavailable' && (missing.reason ?? '').includes('tidak ditemukan'),
+    missing.status === 'unavailable' && (missing.reason ?? '').includes('not found on the Solana chain'),
     `reason=${missing.reason}`,
   )
   const wrongOwner = await checkMintOnChain(
@@ -466,7 +466,7 @@ async function main() {
   )
   check(
     'non-token owner → unavailable',
-    wrongOwner.status === 'unavailable' && (wrongOwner.reason ?? '').includes('bukan akun token'),
+    wrongOwner.status === 'unavailable' && (wrongOwner.reason ?? '').includes('is not a token account'),
   )
   const shortData = await checkMintOnChain(
     MINT,
@@ -474,11 +474,11 @@ async function main() {
   )
   check(
     'short account data → failed',
-    shortData.status === 'failed' && (shortData.reason ?? '').includes('tidak valid'),
+    shortData.status === 'failed' && (shortData.reason ?? '').includes('data is invalid'),
   )
   let invalidThrew = false
   try {
-    await checkMintOnChain('bukan-alamat-mint', stubConnection(null))
+    await checkMintOnChain('not-a-mint-address', stubConnection(null))
   } catch (err) {
     invalidThrew = err instanceof RpcError
   }
@@ -489,7 +489,7 @@ async function main() {
     await checkMintOnChain(MINT, stubConnection(null, { never: true }), 50)
   } catch (err) {
     timeoutThrew =
-      err instanceof RpcError && err.message.includes('tidak menjawab')
+      err instanceof RpcError && err.message.includes('did not answer')
   }
   check(
     'never-answering RPC times out (RpcError, fast)',
@@ -498,10 +498,10 @@ async function main() {
   )
 
   // --- [4b] base58 codec + no web3.js on the server path ---------------------
-  // Fase 9 regression: @solana/web3.js (CJS, dynamic require("buffer"))
+  // Phase 9 regression: @solana/web3.js (CJS, dynamic require("buffer"))
   // crashed the Vercel ESM serverless function at invocation. _solana.ts
   // must stay dependency-free; the codec must match PublicKey exactly.
-  console.log('\n[4b] base58 codec + server path bebas web3.js')
+  console.log('\n[4b] base58 codec + server path free of web3.js')
   for (const addr of [TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID, MINT, SYS]) {
     const decoded = base58Decode(addr)
     check(
@@ -667,7 +667,7 @@ async function main() {
   // RPC failed / skipped.
   const rpcFailed: RpcMintCheck = {
     status: 'failed',
-    reason: 'RPC Solana tidak menjawab dalam 8 detik.',
+    reason: 'Solana RPC did not answer within 8 seconds.',
     program: null,
     mintAuthority: null,
     freezeAuthority: null,
@@ -700,7 +700,7 @@ async function main() {
   })
   const vEmpty = computeVerdict([])
   check('no flags → score 100', vEmpty.score === 100)
-  check('no flags → Risiko rendah', vEmpty.label === 'Risiko rendah')
+  check('no flags → Low risk', vEmpty.label === 'Low risk')
   check('no flags → no deductions', vEmpty.deductions.length === 0)
   const vOneRed = computeVerdict([mkFlag('a', 'red')])
   check('1 red → 80', vOneRed.score === 80)
@@ -711,7 +711,7 @@ async function main() {
     mkFlag('d', 'unknown'),
   ])
   check('2 red + 1 yellow + 1 unknown → 53', vMixed.score === 53, `got ${vMixed.score}`)
-  check('mixed → Risiko tinggi', vMixed.label === 'Risiko tinggi')
+  check('mixed → High risk', vMixed.label === 'High risk')
   check(
     'deductions list the four flags with weights',
     vMixed.deductions.length === 4 &&
@@ -723,13 +723,13 @@ async function main() {
   )
   check('6 reds → clamped at 0', vMany.score === 0)
   check('label boundaries', [
-    verdictLabel(80) === 'Risiko rendah',
-    verdictLabel(79) === 'Risiko sedang',
-    verdictLabel(60) === 'Risiko sedang',
-    verdictLabel(59) === 'Risiko tinggi',
-    verdictLabel(40) === 'Risiko tinggi',
-    verdictLabel(39) === 'Risiko sangat tinggi',
-    verdictLabel(0) === 'Risiko sangat tinggi',
+    verdictLabel(80) === 'Low risk',
+    verdictLabel(79) === 'Moderate risk',
+    verdictLabel(60) === 'Moderate risk',
+    verdictLabel(59) === 'High risk',
+    verdictLabel(40) === 'High risk',
+    verdictLabel(39) === 'Very high risk',
+    verdictLabel(0) === 'Very high risk',
   ].every(Boolean))
 
   // --- [7] explainMove ---------------------------------------------------------
@@ -737,18 +737,18 @@ async function main() {
   const move = explainMove(bundle)
   check('fixture move is ok', move.status === 'ok')
   check(
-    'fixture move direction turun (change −7,01%)',
-    move.direction === 'turun' && move.change24hPct !== null && move.change24hPct < 0,
+    'fixture move direction down (change −7.01%)',
+    move.direction === 'down' && move.change24hPct !== null && move.change24hPct < 0,
     `change=${move.change24hPct}`,
   )
   check(
-    'fixture turnover ~0,37% (volume 2,34 jt / mcap 626,79 jt)',
+    'fixture turnover ~0.37% (volume $2.34M / mcap $626.79M)',
     move.turnoverPct !== null && move.turnoverPct > 0.3 && move.turnoverPct < 0.5,
     `turnover=${move.turnoverPct}`,
   )
   check(
-    'fixture peers move the same way (median −4,82%)',
-    move.peerDirection === 'searah' &&
+    'fixture peers move the same way (median −4.82%)',
+    move.peerDirection === 'same' &&
       move.peerMedianChangePct !== null &&
       move.peerMedianChangePct < -4 &&
       move.peerMedianChangePct > -6,
@@ -757,7 +757,7 @@ async function main() {
   check(
     'move lines end with the honesty note',
     move.lines.length >= 2 &&
-      (move.lines[move.lines.length - 1]?.text ?? '').includes('korelasi'),
+      (move.lines[move.lines.length - 1]?.text ?? '').includes('correlation'),
   )
   const emptyBundle: TokenBundle = {
     mint: MINT,
@@ -784,7 +784,7 @@ async function main() {
   check(
     'no 24h change → move unavailable',
     moveEmpty.status === 'unavailable' &&
-      (moveEmpty.reason ?? '').includes('tidak tersedia'),
+      (moveEmpty.reason ?? '').includes('is unavailable'),
     `reason=${moveEmpty.reason}`,
   )
 
@@ -805,11 +805,11 @@ async function main() {
     check('verdict present with a numeric score', typeof m.verdict.score === 'number')
     check(
       'RPC section ok',
-      m.sections.find((s) => s.title.startsWith('Verifikasi'))?.status === 'ok',
+      m.sections.find((s) => s.title.startsWith('Onchain Verification'))?.status === 'ok',
     )
     check(
       'move section ok',
-      m.sections.find((s) => s.title.startsWith('Kenapa'))?.status === 'ok',
+      m.sections.find((s) => s.title.startsWith('Why Did'))?.status === 'ok',
     )
     check(
       'rpcCheck recorded as spl-token',
@@ -825,7 +825,7 @@ async function main() {
     )
     check(
       'summary carries the verdict score',
-      m.summary.includes(`Skor due-diligence: ${m.verdict.score}/100`),
+      m.summary.includes(`Due-diligence score: ${m.verdict.score}/100`),
     )
     check(
       'facts include F8 verdict + F9 move',
@@ -841,7 +841,7 @@ async function main() {
     const m = ddSkip.memo
     check(
       'skipped RPC → section unavailable',
-      m.sections.find((s) => s.title.startsWith('Verifikasi'))?.status === 'unavailable',
+      m.sections.find((s) => s.title.startsWith('Onchain Verification'))?.status === 'unavailable',
     )
     check(
       'skipped RPC → rpc-check unknown flag',
@@ -874,11 +874,11 @@ async function main() {
   if (ddThrow.ok) {
     check(
       'throwing RPC → section failed',
-      ddThrow.memo.sections.find((s) => s.title.startsWith('Verifikasi'))?.status === 'failed',
+      ddThrow.memo.sections.find((s) => s.title.startsWith('Onchain Verification'))?.status === 'failed',
     )
     check(
       'throwing RPC → reason recorded',
-      (ddThrow.memo.sections.find((s) => s.title.startsWith('Verifikasi'))?.reason ?? '').includes('boom'),
+      (ddThrow.memo.sections.find((s) => s.title.startsWith('Onchain Verification'))?.reason ?? '').includes('boom'),
     )
   }
 
@@ -892,17 +892,17 @@ async function main() {
     const html = renderToStaticMarkup(
       <MemoView memo={ddView.memo} onRefresh={() => undefined} />,
     )
-    check('verdict band renders', html.includes('Skor due-diligence'))
+    check('verdict band renders', html.includes('Due-diligence score'))
     check(
       'verdict band shows the score',
       html.includes(`${ddView.memo.verdict.score}`) &&
         html.includes(ddView.memo.verdict.label),
     )
-    check('RPC section renders', html.includes('Verifikasi Onchain (RPC)'))
-    check('move section renders', html.includes('Kenapa Harganya Bergerak?'))
+    check('RPC section renders', html.includes('Onchain Verification (RPC)'))
+    check('move section renders', html.includes('Why Did the Price Move?'))
     check(
       'footer states the verdict weights',
-      html.includes('merah −20'),
+      html.includes('red flags −20'),
     )
     const peersHtml = renderToStaticMarkup(
       <PeersTable
@@ -912,13 +912,13 @@ async function main() {
         marketsSourceId={null}
       />,
     )
-    check('PeersTable says Kapitalisasi Pasar', peersHtml.includes('Kapitalisasi Pasar'))
-    check('no English "Market Cap" left in PeersTable', !peersHtml.includes('Market Cap'))
+    check('PeersTable says Market cap', peersHtml.includes('Market cap'))
+    check('no Indonesian "Kapitalisasi Pasar" left in PeersTable', !peersHtml.includes('Kapitalisasi Pasar'))
     const panelHtml = renderToStaticMarkup(<WatchlistPanel {...emptyPanelProps()} />)
-    check('WatchlistPanel says Riwayat Peringatan', panelHtml.includes('Riwayat Peringatan'))
-    check('WatchlistPanel says Belum ada peringatan', panelHtml.includes('Belum ada peringatan'))
-    check('no English "Riwayat Alert" left', !panelHtml.includes('Riwayat Alert'))
-    check('no English "Belum ada alert" left', !panelHtml.includes('Belum ada alert'))
+    check('WatchlistPanel says Alert History', panelHtml.includes('Alert History'))
+    check('WatchlistPanel says No alerts yet', panelHtml.includes('No alerts yet'))
+    check('no Indonesian "Riwayat Peringatan" left', !panelHtml.includes('Riwayat Peringatan'))
+    check('no Indonesian "Belum ada peringatan" left', !panelHtml.includes('Belum ada peringatan'))
   }
 
   // --- [10] Live mode ------------------------------------------------------------
@@ -952,12 +952,12 @@ async function main() {
         )
       } else {
         console.log(
-          '  SKIP (jujur): live RPC tidak menjawab dari VM ini — verifikasi live RPC BELUM TERBUKTI; memo tetap terbit dengan seksi RPC "tidak tersedia".',
+          '  SKIP (honest): live RPC did not answer from this VM — live RPC verification NOT PROVEN; the memo still issues with the RPC section "unavailable".',
         )
         check(
           'live RPC down → RPC section is failed/unavailable, memo still issues',
           ['failed', 'unavailable'].includes(
-            m.sections.find((s) => s.title.startsWith('Verifikasi'))?.status ?? '',
+            m.sections.find((s) => s.title.startsWith('Onchain Verification'))?.status ?? '',
           ),
         )
       }

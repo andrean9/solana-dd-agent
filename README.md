@@ -10,7 +10,7 @@ key needed; try `JUP`, or the one-click unlisted-token example (`bob`).
 
 > **Status: Phase 9 deployed — live demo on Vercel (Hobby, free).**
 > The memo renders in the browser with clickable `[n]` citations, a Sources
-> panel, Sell Watch, LLM "Analisis Agen" (Gemini, validated per sentence),
+> panel, Sell Watch, LLM "Agent Analysis" (Gemini, validated per sentence),
 > and read-only wallet connect (Phantom/Solflare, no signing) with a
 > per-token ownership panel: balance, USD value, share of the Solana wallet
 > value, and per-token PnL when CoinGecko has trade history for it.
@@ -21,8 +21,8 @@ key needed; try `JUP`, or the one-click unlisted-token example (`bob`).
 > extension audit, and a deterministic "why did it move?" explainer.
 > The memo now has eight sections. Phase 12 added real autonomy: a
 > scheduled GitHub Action checks the shared demo watchlist (JUP + bob)
-> every hour and writes alerts the app shows as "Peringatan terjadwal
-> server" — the repo is public, so Actions minutes are free. Phase 8
+> every hour and writes alerts the app shows as "Scheduled
+> server alerts" — the repo is public, so Actions minutes are free. Phase 8
 > verified the whole suite from scratch (fixture + live), fixed two real
 > bugs found by visual QA (see below), and took the screenshots in
 > `docs/screenshots/`. Phase 9 deployed the app to Vercel (team
@@ -43,7 +43,7 @@ no mocks:
   eight sections, flags, sparkline, citations, Sources panel.
 - **bob memo (desktop):** `docs/screenshots/memo-bob-desktop.png` — the
   unlisted-token path: onchain sections work, coin/peers honestly
-  "tidak tersedia".
+  "unavailable".
 - **JUP memo (mobile, 390px):** `docs/screenshots/memo-jup-mobile.png` —
   single column, no overflow.
 
@@ -53,15 +53,15 @@ token's memo directly.
 ## Demo
 
 Open the **live demo — https://solana-dd-agent-five.vercel.app** — paste a
-ticker (`JUP`) or a mint address, and press **Analisis**. (Locally:
-`npm run dev`, then http://localhost:5173.) The memo shows all eight sections (Identitas, Harga &
-Riwayat, Likuiditas & Pool, Konsentrasi Holder, Keamanan & Risiko,
-Pembanding Se-Kategori, Verifikasi Onchain (RPC), Kenapa Harganya
-Bergerak?), a 0–100 due-diligence score at the top, a 30-day price
+ticker (`JUP`) or a mint address, and press **Analyze**. (Locally:
+`npm run dev`, then http://localhost:5173.) The memo shows all eight sections (Token Identity, Price &
+History, Liquidity & Pools, Holder Concentration, Security & Risk,
+Category Peers, Onchain Verification (RPC), Why Did the Price
+Move?), a 0–100 due-diligence score at the top, a 30-day price
 sparkline, risk flags, the Top Holder Sell Watch, and a Sources panel — every number carries a clickable
 `[n]` citation that jumps to the exact API call behind it (endpoint,
-fetch time, raw value). A section whose data is missing says "tidak
-tersedia" with the reason; no number is ever invented.
+fetch time, raw value). A section whose data is missing says "unavailable"
+with the reason; no number is ever invented.
 
 **One-click example — `bob`, a real token that is NOT listed on
 CoinGecko** (`A3H3i6NApqJhuW17dXV6jdfKcJPmrRdz9dyAufWBXqnD`, verified
@@ -69,20 +69,19 @@ CoinGecko** (`A3H3i6NApqJhuW17dXV6jdfKcJPmrRdz9dyAufWBXqnD`, verified
 $0,00012227, FDV $118.258, 1.982 holders, top-10 31,21%, mint/freeze
 authority revoked, GT Score 71,95; pool created 10 Dec 2026 16:28 UTC).
 Its memo shows the onchain sections working while the coin-level sections
-honestly say "tidak tersedia" — that is the intended demo of the
+honestly say "unavailable" — that is the intended demo of the
 unlisted-token path. If the token dies before the demo, pick a replacement
 the same way (GeckoTerminal trending pools → `coingecko_coin_id` null →
 token data + top holders 200).
 
 **Keyless demo:** without a Pro key the dev server runs on the Demo +
-GeckoTerminal adapters. Top holders and Sell Watch then show "tidak
-tersedia"
+GeckoTerminal adapters. Top holders and Sell Watch then show "unavailable"
 with the reason — that is correct behaviour, not a bug (those endpoints
 need the Analyst key). The Demo API is rate-limited, so a burst of memos
 can 429 a call; the memo still issues, with the affected section marked
 `failed` and the 429 reason shown.
 
-**Wallet connect:** the "Kepemilikan Wallet" panel connects Phantom or
+**Wallet connect:** the "Wallet Ownership" panel connects Phantom or
 Solflare and reads **only the public address** — the app never calls
 `signTransaction`, `signMessage`, or `sendTransaction` (verified by
 `npm run test:phase5` and `npm run test:phase7`, which render the panel
@@ -90,10 +89,10 @@ with a dummy read-only adapter). Once a memo is on screen, the panel
 shows whether the wallet holds that token (balance, USD value, share of
 the total Solana wallet value) via server-side W1 balances, plus per-token
 PnL from W2 when CoinGecko has trade history for it. A holding with
-`value_usd: null` is shown as "tidak dapat dinilai", never $0; when W2
-returns no entry for the token, PnL is "tidak dapat dihitung" with the
+`value_usd: null` is shown as "cannot be assessed", never $0; when W2
+returns no entry for the token, PnL is "cannot be calculated" with the
 reason — the 24h price change is never labelled PnL. Without a Pro key
-the panel is honestly "tidak tersedia" (W1/W2 are Analyst+).
+the panel is honestly "unavailable" (W1/W2 are Analyst+).
 
 
 ## Quick start
@@ -157,7 +156,7 @@ no key). Pro also exposes `/key` (plan + quota) for quota monitoring. Backend ha
 and error sanitization so no key ever reaches a log or the browser. Every
 number in the memo carries a citation `[n]` pointing at the exact API call,
 fetch time, and raw value in the Sources panel. No number is invented; a
-missing value is shown as "tidak tersedia".
+missing value is shown as "unavailable".
 
 ### Core pipeline (phase 2)
 
@@ -250,8 +249,8 @@ Action (`.github/workflows/watch-check.yml`) checks it every hour
 scheduled runs under load — plus manual `workflow_dispatch`), diffs
 against the
 committed state in `data/watch-state.json`, and writes alerts to
-`public/watch-alerts.json`, which the app shows as "Peringatan
-terjadwal server" with the run time and a link to the run. The repo is
+`public/watch-alerts.json`, which the app shows as "Scheduled
+server alerts" with the run time and a link to the run. The repo is
 public, so Actions minutes are free; no new account, no new secret.
 The check runs keyless by default (Demo/GeckoTerminal): scheduled
 alerts then cover price, reserve and flags — holder and Sell Watch
@@ -266,9 +265,9 @@ earlier Fase 10 decision against a Vercel Cron is unchanged — the
 Action replaces it for the one list that can be scheduled, the shared
 demo list in the repo.
 
-## Skor due-diligence, verifikasi onchain & kenapa bergerak (phase 11)
+## Due-diligence score, onchain verification & why it moved (phase 11)
 
-**Skor due-diligence.** One 0–100 score at the top of every memo,
+**Due-diligence score.** One 0–100 score at the top of every memo,
 computed only from the deterministic risk flags — it adds no new
 judgement, it just makes the flag mix readable in one number. The
 weights are product rules, published here so a judge can recompute the
@@ -282,12 +281,12 @@ score from the flag list:
 | 🟢 green / neutral | 0 (a green flag never offsets a red one) |
 
 `score = clamp(100 − 20·red − 5·yellow − 2·unknown, 0, 100)`.
-Labels: ≥ 80 "Risiko rendah", 60–79 "Risiko sedang", 40–59 "Risiko
-tinggi", < 40 "Risiko sangat tinggi". Every deduction (flag + points)
+Labels: ≥ 80 "Low risk", 60–79 "Moderate risk", 40–59 "High
+risk", < 40 "Very high risk". Every deduction (flag + points)
 is listed under the score, and the score is also in the memo summary
 and fact F8, so the LLM may cite it.
 
-**Verifikasi onchain (RPC).** The memo's mint/freeze authority used to
+**Onchain verification (RPC).** The memo's mint/freeze authority used to
 come from CoinGecko alone. Phase 11 verifies the same fields directly
 from the chain via the public Solana RPC (`getAccountInfo` on the mint
 address, `@solana/web3.js`, no key, 8-second timeout) and shows the
@@ -296,7 +295,7 @@ CoinGecko vs chain for each authority, and any Token-2022 extensions
 found. **When chain and CoinGecko disagree, the chain wins** — the
 memo shows the chain's values and raises a red mismatch flag, never
 hiding the difference. When they agree, a green `rpc-verified` flag
-appears. If the RPC fails, the section says "tidak tersedia" with the
+appears. If the RPC fails, the section says "unavailable" with the
 reason and the memo still issues. The RPC call runs in parallel with
 the CoinGecko fetch and is listed in the Sources panel like any other
 call.
@@ -307,16 +306,16 @@ flagged: permanent delegate 🔴, non-transferable 🔴, default-frozen
 accounts 🔴, transfer hook 🟡, transfer fee 🟡 (max fee in bps shown),
 mint close authority 🟡.
 
-**Kenapa harganya bergerak?** A deterministic explainer for the 24h
+**Why did the price move?** A deterministic explainer for the 24h
 move — no LLM, no guessing. Each line is a template filled with numbers
 the pipeline already fetched: 24h direction + size, turnover (24h
 volume ÷ market cap, or FDV), top-pool buy/sell imbalance, the top
 pool's share of 24h volume, the category peers' median move, and the
 7d/30d trend. Derived numbers (turnover, imbalance, pool share, peer
 median) are registered as derived provenance (D-entries) with their
-formulas. The section ends with the honest limit: "Penjelasan ini
-disusun dari data yang tersedia — korelasi, bukan penyebab pasti.
-Berita dan sentimen tidak diperiksa."
+formulas. The section ends with the honest limit: "This explanation is
+built from the available data — correlation, not a proven cause.
+News and sentiment were not checked."
 
 ## How Solana is used
 
@@ -333,7 +332,7 @@ Three layers:
    (`npm run test:phase5`, 48 fixture checks / 51 live). Phase 7 adds the
    per-token ownership panel (W1 balances + W2 PnL, server-side):
    balance, USD value, share of the Solana wallet value, and honest
-   "tidak dapat dihitung" PnL when CoinGecko has no trade history for
+   "cannot be calculated" PnL when CoinGecko has no trade history for
    the token (`npm run test:phase7`, 54 fixture checks / 56 live).
 3. **Onchain verification (trust):** mint/freeze authority, honeypot status,
    developer holding, and launchpad/graduation state are read from onchain
@@ -347,7 +346,7 @@ Three layers:
 
 Development started **11 Dec 2026** for this hackathon. Core work done during
 the hackathon: the due-diligence memo, the deterministic risk engine, the
-`[n]` citation system, the "Analisis Agen" synthesis, and the Top Holder Sell
+`[n]` citation system, the "Agent Analysis" synthesis, and the Top Holder Sell
 Watch. Endpoint usage patterns were studied from the Long Tail Builder Kit
 (`KIT.md` / recipes); **this code is not a reskin of the "24/7 market agent"
 recipe** — it takes a per-token input, produces a due-diligence memo, and has

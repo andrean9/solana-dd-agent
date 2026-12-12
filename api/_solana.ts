@@ -1,5 +1,5 @@
 /**
- * Solana RPC cross-check (SPEC §3.3, Fase 11).
+ * Solana RPC cross-check (SPEC §3.3, Phase 11).
  *
  * The memo's mint/freeze authority used to come from CoinGecko alone
  * (token info I1). This module verifies the SAME fields directly from
@@ -8,7 +8,7 @@
  * disagree, the CHAIN wins (see `compareAuthority` + api/_flags.ts) and
  * the disagreement is shown honestly — never hidden.
  *
- * Layouts verified 11 Des 2026 against the program source:
+ * Layouts verified 11 Dec 2026 against the program source:
  *   - Mint account (spl_token_interface::state::Mint, LEN 82):
  *     mint_authority COption<Pubkey> [0..36] (u32 tag + 32-byte pubkey),
  *     supply u64 [36..44], decimals u8 [44], is_initialized u8 [45],
@@ -21,11 +21,11 @@
  *     PermanentDelegate = 12, TransferHook = 14.
  *
  * The public RPC is slow or unreachable from some networks (from this
- * VM it did not answer within 60 s on 11 Des 2026) — so the check has
+ * VM it did not answer within 60 s on 11 Dec 2026) — so the check has
  * a short timeout and NEVER blocks the memo: on any failure the memo
- * still issues with the RPC section "tidak tersedia" + the reason.
+ * still issues with the RPC section "unavailable" + the reason.
  *
- * NO @solana/web3.js here, on purpose (Fase 9, 12 Des 2026): the
+ * NO @solana/web3.js here, on purpose (Phase 9, 12 Dec 2026): the
  * package is CJS and does a dynamic `require("buffer")`, which crashes
  * the Vercel serverless function at invocation when bundled as ESM
  * (package.json is "type": "module") — proven locally by bundling
@@ -338,7 +338,7 @@ export function parseMintAccountData(data: Uint8Array): ParsedMint | null {
     if (off + 4 + length > data.length) break
     extensions.push({
       type,
-      name: EXTENSION_NAMES[type] ?? `Ekstensi ${type}`,
+      name: EXTENSION_NAMES[type] ?? `Extension ${type}`,
       detail: parseExtensionDetail(type, data, off + 4, length),
     })
     off += 4 + length
@@ -394,7 +394,7 @@ export async function checkMintOnChain(
   timeoutMs: number = RPC_TIMEOUT_MS,
 ): Promise<RpcMintCheck> {
   if (!isValidPubkey(mint)) {
-    throw new RpcError('Alamat mint Solana tidak valid.')
+    throw new RpcError('Invalid Solana mint address.')
   }
   const conn: RpcConnection = connection ?? defaultConnection
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -407,7 +407,7 @@ export async function checkMintOnChain(
           () =>
             reject(
               new RpcError(
-                `RPC Solana tidak menjawab dalam ${timeoutMs / 1000} detik.`,
+                `Solana RPC did not answer within ${timeoutMs / 1000} seconds.`,
               ),
             ),
           timeoutMs,
@@ -417,7 +417,7 @@ export async function checkMintOnChain(
   } catch (err) {
     if (err instanceof RpcError) throw err
     throw new RpcError(
-      `RPC Solana gagal: ${err instanceof Error ? err.message : 'unknown'}`,
+      `Solana RPC failed: ${err instanceof Error ? err.message : 'unknown'}`,
     )
   } finally {
     if (timer !== undefined) clearTimeout(timer)
@@ -434,7 +434,7 @@ export async function checkMintOnChain(
     return {
       ...empty,
       status: 'unavailable',
-      reason: 'Akun mint tidak ditemukan di chain Solana.',
+      reason: 'Mint account not found on the Solana chain.',
     }
   }
   const owner = info.owner
@@ -448,7 +448,7 @@ export async function checkMintOnChain(
     return {
       ...empty,
       status: 'unavailable',
-      reason: 'Akun mint bukan akun token (owner bukan program token Solana).',
+      reason: 'Mint account is not a token account (owner is not a Solana token program).',
     }
   }
   const parsed = parseMintAccountData(info.data)
@@ -456,7 +456,7 @@ export async function checkMintOnChain(
     return {
       ...empty,
       status: 'failed',
-      reason: 'Data akun mint tidak valid (terlalu pendek atau rusak).',
+      reason: 'Mint account data is invalid (too short or malformed).',
     }
   }
   return {

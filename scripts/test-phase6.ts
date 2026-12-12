@@ -1,13 +1,13 @@
 /**
- * Fase 6 verification: LLM synthesis (SPEC §5.1–§5.2).
+ * Phase 6 verification: LLM synthesis (SPEC §5.1–§5.2).
  *
  * Usage:
  *   npm run test:phase6            # fixture mode (deterministic, offline)
  *   npm run test:phase6 -- --live  # + live mode (1 Gemini call, free tier)
  *
  * What is verified:
- *   [1] Number parsing — Indonesian formatting ('.' thousands, ','
- *       decimal, "jt"/"miliar" suffixes) normalises to canonical floats;
+ *   [1] Number parsing — English formatting (',' thousands, '.'
+ *       decimal, "M"/"billion" suffixes) normalises to canonical floats;
  *       dates are stripped, never read as numbers.
  *   [2] Facts — buildFacts covers price, FDV, GT Score, holders,
  *       top-10, reserve, volume, derived entries, flags, Sell Watch,
@@ -190,20 +190,20 @@ async function main() {
   const facts = buildFacts(memo)
 
   // --- [1] Number parsing ----------------------------------------------------
-  console.log('\n[1] Number parsing (Indonesian formatting)')
-  check('824.532 parses to 824532', parseNumberToken('824.532') === 824532)
-  check('0,18763 parses to 0.18763', approx(parseNumberToken('0,18763'), 0.18763))
-  check('64,71% parses to 64.71', approx(parseNumberToken('64,71%'), 64.71))
-  check('$3,1 jt parses to 3100000', parseNumberToken('$3,1 jt') === 3100000)
+  console.log('\n[1] Number parsing (English formatting)')
+  check('824,532 parses to 824532', parseNumberToken('824,532') === 824532)
+  check('0.18763 parses to 0.18763', approx(parseNumberToken('0.18763'), 0.18763))
+  check('64.71% parses to 64.71', approx(parseNumberToken('64.71%'), 64.71))
+  check('$3.1M parses to 3100000', parseNumberToken('$3.1M') === 3100000)
   check(
-    '$1,3 miliar parses to 1300000000',
-    parseNumberToken('$1,3 miliar') === 1300000000,
+    '$1.3 billion parses to 1300000000',
+    parseNumberToken('$1.3 billion') === 1300000000,
   )
-  check('1.324.864 parses to 1324864', parseNumberToken('1.324.864') === 1324864)
-  check('0,0% parses to 0', parseNumberToken('0,0%') === 0)
+  check('1,324,864 parses to 1324864', parseNumberToken('1,324,864') === 1324864)
+  check('0.0% parses to 0', parseNumberToken('0.0%') === 0)
   check(
     'dates are stripped, not read as numbers',
-    JSON.stringify(extractNumbers('Pool dibuat 19 Mar 2024, harga $0,19')) ===
+    JSON.stringify(extractNumbers('Pool created 11 Dec 2026 and Dec 11, 2026, price $0.19')) ===
       JSON.stringify([0.19]),
   )
 
@@ -212,19 +212,19 @@ async function main() {
   const byLabel = (label: string): Fact | undefined =>
     facts.find((f) => f.label === label)
   check('facts have sequential F1..Fn ids', facts.every((f, i) => f.id === `F${i + 1}`))
-  const priceFact = byLabel('Harga token')
+  const priceFact = byLabel('Token price')
   check(
     'price fact licenses the fixture price',
     priceFact !== undefined && approx(priceFact.numbers[0], 0.1888284554),
     `got=${priceFact?.numbers.join(',')}`,
   )
-  const top10Fact = byLabel('Top-10 holder')
+  const top10Fact = byLabel('Top-10 holders')
   check(
     'top-10 fact licenses 64.71',
     top10Fact !== undefined && approx(top10Fact.numbers[0], 64.71),
     `got=${top10Fact?.numbers.join(',')}`,
   )
-  const reserveRatio = byLabel('Rasio reserve terhadap FDV (reserve pool teratas dibagi FDV)')
+  const reserveRatio = byLabel('Reserve-to-FDV ratio (top pool reserve divided by FDV)')
   // Expected ratio recomputed from the memo's own numbers (reserve
   // parsed from its formatted fact value, FDV from the structured
   // token field) — the check proves the computation, not a hard-coded
@@ -241,7 +241,7 @@ async function main() {
       approx(reserveRatio.numbers[0], expectedRatio),
     `got=${reserveRatio?.numbers.join(',')}, expected=${expectedRatio}`,
   )
-  const volumeRatio = byLabel('Rasio volume 24 jam terhadap FDV (volume 24 jam dibagi FDV)')
+  const volumeRatio = byLabel('24h volume-to-FDV ratio (24h volume divided by FDV)')
   check(
     'volume/FDV ratio fact exists',
     volumeRatio !== undefined && approx(volumeRatio.numbers[0], 0.18),
@@ -250,7 +250,7 @@ async function main() {
   check(
     'flag facts exist (one per flag)',
     memo.flags.every((flag) =>
-      facts.some((f) => f.label === `Bendera: ${flag.name}`),
+      facts.some((f) => f.label === `Flag: ${flag.name}`),
     ),
   )
   check(
@@ -270,8 +270,8 @@ async function main() {
   const reserveVal = memo.facts['F6-reserve']?.value ?? ''
   const ratioVal = reserveRatio?.value ?? ''
   const validReply = JSON.stringify({
-    ringkasan: `Token Jupiter (JUP) seharga ${priceVal} dengan FDV ${fdvVal} [${fdvSrc}]. Top-10 holder memegang ${top10Val} [${top10Src}].`,
-    analisis_agen: `Reserve pool teratas ${reserveVal} setara dengan ${ratioVal} dari FDV [${reserveSrc}]. Konsentrasi top-10 sebesar ${top10Val} perlu dibaca bersama label holder [${top10Src}]. Harga token ${priceVal} [${priceSrc}].`,
+    summary: `Token Jupiter (JUP) is priced at ${priceVal} with an FDV of ${fdvVal} [${fdvSrc}]. Top-10 holders hold ${top10Val} [${top10Src}].`,
+    agent_analysis: `The top pool reserve of ${reserveVal} equals ${ratioVal} of FDV [${reserveSrc}]. Top-10 concentration of ${top10Val} must be read together with the holder labels [${top10Src}]. The token price is ${priceVal} [${priceSrc}].`,
   })
   const valid = stubClient(validReply)
   const analysisValid = await synthesizeAnalysis(memo, valid.client)
@@ -300,8 +300,8 @@ async function main() {
   // --- [4] Fabricated numbers are removed --------------------------------------
   console.log('\n[4] Fabricated numbers are removed, valid sentences survive')
   const fabricatedReply = JSON.stringify({
-    ringkasan: `Token Jupiter (JUP) seharga ${priceVal} dengan FDV ${fdvVal} [${fdvSrc}]. Top-10 holder memegang 123,45% — sangat terkonsentrasi.`,
-    analisis_agen: `Harga token diprediksi naik ke $987,65 minggu depan. Reserve pool teratas ${reserveVal} setara dengan ${ratioVal} dari FDV [${reserveSrc}].`,
+    summary: `Token Jupiter (JUP) is priced at ${priceVal} with an FDV of ${fdvVal} [${fdvSrc}]. Top-10 holders hold 123.45% — highly concentrated.`,
+    agent_analysis: `The token price is predicted to rise to $987.65 next week. The top pool reserve of ${reserveVal} equals ${ratioVal} of FDV [${reserveSrc}].`,
   })
   const fabricated = stubClient(fabricatedReply)
   const analysisFab = await synthesizeAnalysis(memo, fabricated.client)
@@ -318,8 +318,8 @@ async function main() {
   )
   check(
     'fabricated numbers do not survive in the kept text',
-    !analysisFab.narrative.includes('123,45') &&
-      !analysisFab.agentAnalysis.includes('987,65'),
+    !analysisFab.narrative.includes('123.45') &&
+      !analysisFab.agentAnalysis.includes('987.65'),
   )
   check("mixed reply still counts as 'llm'", analysisFab.source === 'llm')
 
@@ -331,7 +331,7 @@ async function main() {
   check('template analysis is non-empty', analysisDown.agentAnalysis.length > 20)
   check('template model is null', analysisDown.model === null)
   check(
-    'template fallbackReason recorded (Fase 9 observability)',
+    'template fallbackReason recorded (Phase 9 observability)',
     typeof analysisDown.fallbackReason === 'string' &&
       analysisDown.fallbackReason.length > 0,
     `got=${analysisDown.fallbackReason}`,
@@ -346,7 +346,7 @@ async function main() {
 
   // --- [6] Garbage reply → template ----------------------------------------------
   console.log('\n[6] Garbage (non-JSON) reply → template fallback')
-  const garbage = stubClient('ini bukan JSON sama sekali, harga $1,00.')
+  const garbage = stubClient('this is not JSON at all, price $1.00.')
   const analysisGarbage = await synthesizeAnalysis(memo, garbage.client)
   check("garbage reply → source 'template'", analysisGarbage.source === 'template')
 
@@ -354,13 +354,13 @@ async function main() {
   console.log('\n[7] All-fabricated reply → template fallback')
   const allFab = stubClient(
     JSON.stringify({
-      ringkasan: 'Token ini seharga $987,65 dan akan naik 500% besok.',
-      analisis_agen: 'Top-10 memegang 123,45% dan reserve $777,77 miliar.',
+      summary: 'This token is priced at $987.65 and will rise 500% tomorrow.',
+      agent_analysis: 'Top-10 holders hold 123.45% and the reserve is $777.77 billion.',
     }),
   )
   const analysisAllFab = await synthesizeAnalysis(memo, allFab.client)
   check("all-fabricated → source 'template'", analysisAllFab.source === 'template')
-  // 2 sentences total (1 ringkasan + 1 analisis), both fabricated.
+  // 2 sentences total (1 summary + 1 analysis), both fabricated.
   check('all-fabricated sentences counted', analysisAllFab.removedSentences === 2, `got=${analysisAllFab.removedSentences}`)
 
   // --- [8] Template text validates clean ------------------------------------------
@@ -407,7 +407,7 @@ async function main() {
   )
 
   // --- [9b] Gemini client: alias models + combined error ------------------------
-  // Fase 9 regression: pinned gemini-2.5-* models answered 404 for the
+  // Phase 9 regression: pinned gemini-2.5-* models answered 404 for the
   // dashboard key and the primary error was swallowed. The client must
   // call the *-latest aliases and report BOTH failures.
   console.log('\n[9b] Gemini client (mocked fetch)')
@@ -503,7 +503,7 @@ async function main() {
         'bin',
         'gemini_api.py',
       )
-      // Fase 8 QA: the live Gemini call occasionally 503s (transient
+      // Phase 8 QA: the live Gemini call occasionally 503s (transient
       // upstream overload) — retry ONCE after 5 s. Two failures in a row
       // fail the check honestly; the product itself never depends on
       // this call (template fallback), only this live check does.
@@ -530,15 +530,15 @@ async function main() {
       console.log(`  live model: ${out.model} | usage: ${JSON.stringify(out.usage ?? {})}`)
       const parsed = parseAnalysisResponse(out.text)
       check(
-        'live reply parses as JSON with ringkasan + analisis_agen',
-        parsed.ringkasan !== null && parsed.analisisAgen !== null,
+        'live reply parses as JSON with summary + agent_analysis',
+        parsed.summary !== null && parsed.agentAnalysis !== null,
         `reply=${out.text.slice(0, 200)}`,
       )
-      if (parsed.ringkasan && parsed.analisisAgen) {
+      if (parsed.summary && parsed.agentAnalysis) {
         const liveAllowed = allowedNumbers(liveFacts)
-        const vR = validateAnalysisText(parsed.ringkasan, liveMemo, liveAllowed)
-        const vA = validateAnalysisText(parsed.analisisAgen, liveMemo, liveAllowed)
-        console.log(`  live removed sentences: ringkasan=${vR.removed}, analisis=${vA.removed}`)
+        const vR = validateAnalysisText(parsed.summary, liveMemo, liveAllowed)
+        const vA = validateAnalysisText(parsed.agentAnalysis, liveMemo, liveAllowed)
+        console.log(`  live removed sentences: summary=${vR.removed}, analysis=${vA.removed}`)
         const finalText = `${vR.kept} ${vA.kept}`
         const remaining = validateAnalysisText(finalText, liveMemo, liveAllowed)
         check(

@@ -1,12 +1,12 @@
 /** Shared formatting helpers (WIB dates, truncated addresses). */
 
-/** Format an ISO timestamp in Asia/Jakarta, e.g. "11 Des 2026, 22.47 WIB". */
+/** Format an ISO timestamp in Asia/Jakarta, e.g. "Dec 11, 2026, 22:47 WIB". */
 export function formatWib(iso: string | null | undefined): string {
-  if (!iso) return 'tidak tersedia'
+  if (!iso) return 'unavailable'
   const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return 'tidak tersedia'
+  if (Number.isNaN(d.getTime())) return 'unavailable'
   return (
-    new Intl.DateTimeFormat('id-ID', {
+    new Intl.DateTimeFormat('en-US', {
       timeZone: 'Asia/Jakarta',
       day: '2-digit',
       month: 'short',
@@ -24,19 +24,19 @@ export function shortAddress(addr: string, head = 4, tail = 4): string {
   return `${addr.slice(0, head)}…${addr.slice(-tail)}`
 }
 
-/** Format a USD value the same way the memo does ($1,2 jt / $1,23 miliar). */
+/** Format a USD value the same way the memo does ($1.2M / $1.23 billion). */
 export function formatUsd(v: number | null | undefined): string {
-  if (v === null || v === undefined) return 'tidak tersedia'
+  if (v === null || v === undefined) return 'unavailable'
   if (v >= 1_000_000_000) {
-    return `$${(v / 1_000_000_000).toLocaleString('id-ID', { maximumFractionDigits: 2 })} miliar`
+    return `$${(v / 1_000_000_000).toLocaleString('en-US', { maximumFractionDigits: 2 })} billion`
   }
   if (v >= 1_000_000) {
-    return `$${(v / 1_000_000).toLocaleString('id-ID', { maximumFractionDigits: 1 })} jt`
+    return `$${(v / 1_000_000).toLocaleString('en-US', { maximumFractionDigits: 1 })}M`
   }
-  return `$${v.toLocaleString('id-ID', { maximumFractionDigits: 2 })}`
+  return `$${v.toLocaleString('en-US', { maximumFractionDigits: 2 })}`
 }
 
 export function formatPct(v: number | null | undefined): string {
-  if (v === null || v === undefined) return 'tidak tersedia'
-  return `${v.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
+  if (v === null || v === undefined) return 'unavailable'
+  return `${v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
 }

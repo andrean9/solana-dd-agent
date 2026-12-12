@@ -1,10 +1,10 @@
 /**
- * Core data pipeline (SPEC §1.3, §2, §7 Fase 2).
+ * Core data pipeline (SPEC §1.3, §2, §7 Phase 2).
  *
  * After resolution (see ./resolve.ts) the pipeline fetches everything the
  * memo needs, in parallel, and never lets one failing endpoint kill the
  * bundle: every section carries its own status (`ok` / `unavailable` /
- * `failed`) with a reason, so Fase 3 can render "tidak tersedia" per
+ * `failed`) with a reason, so Phase 3 can render "unavailable" per
  * section and still publish the memo.
  *
  * Fetch waves (≤10 calls per memo; categories are cached 1h):
@@ -18,7 +18,7 @@
  *     peers are collected (stablecoins + the token itself filtered out).
  *
  * Every call is recorded in `sources` (SPEC §1.3.1): source id, endpoint,
- * fetch time and status, for the Fase 4 evidence panel.
+ * fetch time and status, for the Phase 4 evidence panel.
  */
 import { ApiError, type SourceSet } from './_coingecko.ts'
 import { SourceLog, type SourceEntry, type SourceMeta } from './_evidence.ts'
@@ -62,7 +62,7 @@ export interface TokenBundle {
   marketChart: MarketChart | null
   peers: Peer[]
   peerCategory: string | null
-  /** Human-readable category name for peerCategory (Fase 5 polish: the UI
+  /** Human-readable category name for peerCategory (Phase 5 polish: the UI
    * shows the name, not the raw id). Null when the name is unknown. */
   peerCategoryName: string | null
   sections: Record<string, SectionStatus>
@@ -100,11 +100,11 @@ function sectionFromError(err: unknown): SectionStatus {
       return { state: 'unavailable', reason: err.message }
     }
     if (err.code === 'not_found') {
-      return { state: 'unavailable', reason: 'Data tidak tersedia untuk token ini.' }
+      return { state: 'unavailable', reason: 'Data is unavailable for this token.' }
     }
     return { state: 'failed', reason: err.message }
   }
-  return { state: 'failed', reason: 'Gagal mengambil data.' }
+  return { state: 'failed', reason: 'Failed to fetch data.' }
 }
 
 // --- Categories cache (SPEC §4.2: static data cached longer, 1h) -----------
@@ -231,10 +231,10 @@ export async function fetchTokenBundle(
         : Promise.resolve(null),
     ])
   if (!resolved.coinId) {
-    sections.coin = { state: 'unavailable', reason: 'Token belum terdaftar di CoinGecko.' }
+    sections.coin = { state: 'unavailable', reason: 'Token is not listed on CoinGecko yet.' }
     sections.marketChart = {
       state: 'unavailable',
-      reason: 'Token belum terdaftar di CoinGecko.',
+      reason: 'Token is not listed on CoinGecko yet.',
     }
   }
 
@@ -263,7 +263,7 @@ export async function fetchTokenBundle(
       .sort((a, b) => (b.reserveUsd ?? 0) - (a.reserveUsd ?? 0))
       .slice(0, 3)
     if (l1 === null && !sections.pools) {
-      sections.pools = { state: 'unavailable', reason: 'Data pool tidak tersedia.' }
+      sections.pools = { state: 'unavailable', reason: 'Pool data is unavailable.' }
     }
   }
 
@@ -285,7 +285,7 @@ export async function fetchTokenBundle(
     )
     ohlcv = rows ?? []
   } else {
-    sections.ohlcv = { state: 'unavailable', reason: 'Tidak ada pool untuk diambil OHLCV-nya.' }
+    sections.ohlcv = { state: 'unavailable', reason: 'No pool available to fetch OHLCV from.' }
   }
 
   // --- Wave 2c: peers (C4), paginated until 5 collected ----------------------
@@ -356,7 +356,7 @@ export async function fetchTokenBundle(
         } else {
           sections.peers = {
             state: 'unavailable',
-            reason: 'Kategori coin tidak ditemukan di daftar kategori.',
+            reason: 'Coin category not found in the category list.',
           }
         }
       }
@@ -366,7 +366,7 @@ export async function fetchTokenBundle(
   } else {
     sections.peers = {
       state: 'unavailable',
-      reason: 'Token belum terdaftar di CoinGecko — tidak ada pembanding kategori.',
+      reason: 'Token is not listed on CoinGecko yet — no category peers.',
     }
   }
 

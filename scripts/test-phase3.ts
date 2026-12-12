@@ -1,27 +1,27 @@
 /**
- * Fase 3 verification: risk engine + Sell Watch + memo renderer.
+ * Phase 3 verification: risk engine + Sell Watch + memo renderer.
  *
  * Usage:
  *   npm run test:phase3            # fixture mode (deterministic, offline)
  *   npm run test:phase3 -- --live  # + live mode (Demo/GeckoTerminal, no key)
  *
- * Fixture mode runs against the REAL Fase 1/2 surface: the bundle is built
+ * Fixture mode runs against the REAL Phase 1/2 surface: the bundle is built
  * by the real pipeline (`resolveToken` + `fetchTokenBundle`) over a stub
  * fetcher that serves the recorded Pro responses in `api/fixtures/` — no
  * hand-made bundle, no mock adapters. Live mode adds checks with real
  * network calls (Demo/GeckoTerminal, no key).
  *
- * NOTE (11 Des 2026, pemulihan Fase 3): an earlier draft of this file was
+ * NOTE (11 Dec 2026, Phase 3 recovery): an earlier draft of this file was
  * written against an imagined adapter API (`fetchBundle`, `adapters.ts`,
  * fixtures in `tests/fixtures/adapters`) that never existed in this repo,
  * and its check expectations were never verified against real data. This
  * file was rewritten from scratch against the real API. Two expectations
  * from the draft were WRONG for real JUP data and are corrected here, with
  * the reason recorded:
- *   - "2% decrease of top-1 is kecil": false for real JUP. Top-1 holds
+ *   - "2% decrease of top-1 is small": false for real JUP. Top-1 holds
  *     ~$321M while the top pool reserve is ~$1.31M, so a 2% sale is ~500%
- *     of the reserve and therefore BESAR by the SPEC reserve rule. The
- *     "kecil" case is now tested with a deep-reserve bundle variant, and
+ *     of the reserve and therefore LARGE by the SPEC reserve rule. The
+ *     "small" case is now tested with a deep-reserve bundle variant, and
  *     the real-reserve behaviour is asserted as its own check.
  *   - "top10-concentration is red above 70%": real top-10 is 64.71%, which
  *     is YELLOW (50-70% band). The red branch is tested with a synthetic
@@ -214,7 +214,7 @@ async function main() {
   const top1Amount = top1.amount
   const reserveUsd = bundle.pools[0]?.reserveUsd ?? 0
 
-  console.log(`\nFixture: JUP top-10[0] amount=${top1Amount.toLocaleString('id-ID')} reserve=${reserveUsd.toLocaleString('id-ID')} USD`)
+  console.log(`\nFixture: JUP top-10[0] amount=${top1Amount.toLocaleString('en-US')} reserve=${reserveUsd.toLocaleString('en-US')} USD`)
 
   // --- Snapshot -------------------------------------------------------------
   console.log('\n[1] snapshot build/validate')
@@ -250,8 +250,8 @@ async function main() {
   const small = diffSellWatch(oneDown, deepBundle, [])
   const smallEvent = small.events.find((e) => e.address === top1.address)
   check('one event for the one decreased wallet', small.events.length === 1, `events=${small.events.length}`)
-  check('2% decrease is size kecil when the pool is deep', smallEvent?.size === 'kecil')
-  check('label is indikasi penjualan without a trade', smallEvent?.sellLabel === 'indikasi penjualan')
+  check('2% decrease is size small when the pool is deep', smallEvent?.size === 'small')
+  check('label is indication of selling without a trade', smallEvent?.sellLabel === 'indication of selling')
   check('not coordinated for a single-wallet window', small.coordinated === false)
 
   // --- Sell Watch: same 2% sale, REAL reserve (JUP) --------------------------
@@ -259,8 +259,8 @@ async function main() {
   const realSmall = diffSellWatch(oneDown, bundle, [])
   const realSmallEvent = realSmall.events.find((e) => e.address === top1.address)
   check(
-    '2% decrease of top-1 is BESAR on real JUP data (reserve rule dominates)',
-    realSmallEvent?.size === 'besar',
+    '2% decrease of top-1 is LARGE on real JUP data (reserve rule dominates)',
+    realSmallEvent?.size === 'large',
     `decreasePctOfReserve=${realSmallEvent?.decreasePctOfReserve?.toFixed(2)}% (threshold ${SELL_BIG_RESERVE_PCT}%)`,
   )
 
@@ -274,8 +274,8 @@ async function main() {
   const reserveRule = diffSellWatch(smallPrev, tinyReserveBundle, [])
   const reserveEvent = reserveRule.events.find((e) => e.address === top1.address)
   check(
-    '2% decrease is size besar when reserve is tiny',
-    reserveEvent?.size === 'besar',
+    '2% decrease is size large when reserve is tiny',
+    reserveEvent?.size === 'large',
     `decreasePctOfReserve=${reserveEvent?.decreasePctOfReserve?.toFixed(2)}% (threshold ${SELL_BIG_RESERVE_PCT}%)`,
   )
 
@@ -284,7 +284,7 @@ async function main() {
   const bigPrev = scaledPrev(snapshot, 1 / 0.7)
   const big = diffSellWatch(bigPrev, bundle, [])
   const bigEvent = big.events.find((e) => e.address === top1.address)
-  check('30% decrease is size besar', bigEvent?.size === 'besar')
+  check('30% decrease is size large', bigEvent?.size === 'large')
   check('decreasePctOfWallet ≈ 30%', Math.abs((bigEvent?.decreasePctOfWallet ?? 0) - 30) < 0.01)
   check('coordinated when ≥3 wallets sell', big.coordinated === true, `sellingWallets=${big.sellingWallets} (threshold ${SELL_COORDINATED_WALLETS})`)
   check('totalBig when total ≥10% of top-10', big.totalBig === true, `totalPctOfTop10=${big.totalDecreasePctOfTop10?.toFixed(2)}% (threshold ${SELL_TOTAL_TOP10_PCT}%)`)
@@ -372,7 +372,7 @@ async function main() {
   })
   const bigWithTrade = diffSellWatch(bigPrev, bundle, [bigMatchingTrade])
   const confirmed = bigWithTrade.events.find((e) => e.address === top1.address)
-  check('label upgrades to terkonfirmasi via trade', confirmed?.sellLabel === 'terkonfirmasi via trade')
+  check('label upgrades to confirmed via trades', confirmed?.sellLabel === 'confirmed via trades')
   check('confirming tx URL is set', confirmed?.confirmingTxUrl !== null && confirmed?.confirmingTxUrl?.includes('solscan.io/tx/') === true)
 
   // --- Flags ------------------------------------------------------------------
@@ -430,7 +430,7 @@ async function main() {
   console.log('\n[11] Memo rendering (fixture bundle)')
   const memo = renderMemo(bundle, flags, big)
   check('memo has 8 sections', memo.sections.length === 8)
-  check('summary mentions red flag count', memo.summary.includes(`${flags.filter((f) => f.status === 'red').length} bendera merah`))
+  check('summary mentions red flag count', new RegExp(`\\b${flags.filter((f) => f.status === 'red').length} red flags?\\b`).test(memo.summary))
   check('summary mentions Sell Watch', memo.summary.includes('Sell Watch'))
   check('memo carries the fresh snapshot', memo.snapshot !== null)
   check('memo sources are listed', memo.sources.length > 0)
@@ -444,7 +444,7 @@ async function main() {
     sections: { ...bundle.sections, holders: { state: 'unavailable', reason: 'No top holders returned.' } },
   }
   const memoNoHolders = renderMemo(noHoldersBundle, computeFlags(noHoldersBundle, null), diffSellWatch(samePrev, noHoldersBundle, []))
-  const holdersSection = memoNoHolders.sections.find((s) => s.title === 'Konsentrasi Holder')
+  const holdersSection = memoNoHolders.sections.find((s) => s.title === 'Holder Concentration')
   check('memo still issues when holders fail', holdersSection?.status === 'unavailable')
   check('Sell Watch is unavailable when holders fail', memoNoHolders.sellWatch?.status === 'unavailable')
   check('memo flags still render without holders', memoNoHolders.flags.length > 0)
@@ -456,18 +456,18 @@ async function main() {
   if (ddOk.ok) {
     check('memo token mint matches', ddOk.memo.token.mint === MINT)
     check('memo has sections', ddOk.memo.sections.length === 8)
-    // Fase 8 QA (regression): 24h high/low must come from the NEWEST
-    // candle (fixture 2026-12-11: high $0,195442 / low $0,187453), not
-    // the oldest (2026-11-12: $0,268628 / $0,251736). The API returns
+    // Phase 8 QA (regression): 24h high/low must come from the NEWEST
+    // candle (fixture 2026-12-11: high $0.195442 / low $0.187453), not
+    // the oldest (2026-11-12: $0.268628 / $0.251736). The API returns
     // rows newest-first; the parser now sorts them chronological.
-    const high24 = ddOk.memo.derived.find((d) => d.label === 'Harga tertinggi 24 jam')
-    const low24 = ddOk.memo.derived.find((d) => d.label === 'Harga terendah 24 jam')
-    check('24h high is the newest candle high', high24?.value === '$0,195442')
-    check('24h low is the newest candle low', low24?.value === '$0,187453')
+    const high24 = ddOk.memo.derived.find((d) => d.label === '24h high')
+    const low24 = ddOk.memo.derived.find((d) => d.label === '24h low')
+    check('24h high is the newest candle high', high24?.value === '$0.195442')
+    check('24h low is the newest candle low', low24?.value === '$0.187453')
   }
   const ddBad = await handleDd({ query: 'definitely-not-a-token-xyz' }, fixtureSources(), undefined, null)
   check('handleDd returns not_found for garbage', ddBad.ok === false)
-  // Fase 8 QA: invalid input is a client error (invalid_input → HTTP 400),
+  // Phase 8 QA: invalid input is a client error (invalid_input → HTTP 400),
   // not a server failure.
   const ddInvalid = await handleDd({ query: '!!!' }, fixtureSources(), undefined, null)
   check(

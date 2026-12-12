@@ -1,5 +1,5 @@
 /**
- * App (SPEC §6.1, Fase 5).
+ * App (SPEC §6.1, Phase 5).
  *
  * State machine: idle → loading → memo / picker / error. The Sell Watch
  * snapshot lives in localStorage under `dd-snapshot-<mint>` (SPEC §2.5.1):
@@ -107,7 +107,7 @@ async function postDd(
     return {
       ok: false,
       error: 'network',
-      reason: 'Tidak dapat menghubungi server. Periksa koneksi lalu coba lagi.',
+      reason: 'Could not reach the server. Check your connection and try again.',
     }
   }
   try {
@@ -116,13 +116,13 @@ async function postDd(
     return {
       ok: false,
       error: 'network',
-      reason: 'Server mengembalikan respons yang tidak dapat dibaca.',
+      reason: 'The server returned an unreadable response.',
     }
   }
 }
 
 function App() {
-  // Deep link (Fase 8): `?token=JUP` pre-fills the input at render time
+  // Deep link (Phase 8): `?token=JUP` pre-fills the input at render time
   // (lazy initializer — no setState-in-effect).
   const [input, setInput] = useState(readTokenParam)
   const [state, setState] = useState<ViewState>({ kind: 'idle' })
@@ -132,7 +132,7 @@ function App() {
     async (query: string, currentMemo: MemoDocument | null) => {
       const q = query.trim()
       if (q === '') return
-      // Deep link (Fase 8): the memo URL stays shareable — `?token=JUP`
+      // Deep link (Phase 8): the memo URL stays shareable — `?token=JUP`
       // opens that token's memo directly, useful for the demo video and
       // for judges. Best effort only; never blocks the memo.
       try {
@@ -175,7 +175,7 @@ function App() {
 
   const currentMemo = state.kind === 'memo' ? state.memo : null
 
-  // Watchlist (SPEC §2.5.2, Fase 10): lazy-loaded from localStorage.
+  // Watchlist (SPEC §2.5.2, Phase 10): lazy-loaded from localStorage.
   const [watchTokens, setWatchTokens] = useState<WatchedToken[]>(loadWatchlist)
   const [watchChecks, setWatchChecks] = useState<Record<string, WatchCheckRecord>>(loadCheckRecords)
   const [watchAlerts, setWatchAlerts] = useState<WatchAlert[]>(loadAlerts)
@@ -184,7 +184,7 @@ function App() {
   const [watchError, setWatchError] = useState<string | null>(null)
   const [lastCheckedAt, setLastCheckedAt] = useState<string | null>(null)
 
-  // Scheduled server alerts (SPEC §2.5.2, Fase 12): the hourly GitHub
+  // Scheduled server alerts (SPEC §2.5.2, Phase 12): the hourly GitHub
   // Action writes public/watch-alerts.json; the app fetches it once on
   // load. Absent/corrupt → the section stays hidden (never a crash,
   // never fake data). Guarded against StrictMode's double effect.
@@ -251,7 +251,7 @@ function App() {
       setWatchChecking(false)
       if (anyError) {
         setWatchError(
-          'Sebagian token gagal diperiksa — coba "Periksa ulang semua" lagi nanti.',
+          'Some tokens failed to check — try "Re-check all" again later.',
         )
       }
       if (lastAt !== null) {
@@ -316,7 +316,7 @@ function App() {
     if (currentMemo) void analyze(currentMemo.token.mint, currentMemo)
   }, [analyze, currentMemo])
 
-  // Deep link (Fase 8): `?token=JUP` (or a mint address) auto-runs the
+  // Deep link (Phase 8): `?token=JUP` (or a mint address) auto-runs the
   // analysis on load. Guarded so StrictMode's double effect in dev only
   // fires once; the memo cache + rate limit make a duplicate harmless
   // anyway. The input itself is pre-filled by the lazy initializer above,
@@ -340,7 +340,7 @@ function App() {
       <header className="header">
         <h1>🔍 Solana Token Due-Diligence Agent</h1>
         <p className="sub">
-          Memo berbasis data — tiap angka tertaut ke sumbernya · Data by
+          Data-backed memo — every number linked to its source · Data by
           CoinGecko API
         </p>
       </header>
@@ -375,7 +375,7 @@ function App() {
 
       {state.kind === 'loading' && (
         <p className="loading" role="status">
-          Menganalisis "{lastQuery}" — mengambil data dari CoinGecko…
+          Analyzing "{lastQuery}" — fetching data from CoinGecko…
         </p>
       )}
 
@@ -383,7 +383,7 @@ function App() {
         <div className="error-box" role="alert">
           <p>{state.message}</p>
           <button type="button" className="link-button" onClick={() => setState({ kind: 'idle' })}>
-            Coba lagi
+            Try again
           </button>
         </div>
       )}
@@ -406,15 +406,15 @@ function App() {
 
       {state.kind === 'idle' && (
         <p className="note">
-          Masukkan ticker (mis. JUP) atau alamat mint Solana, lalu tekan
-          Analisis. Memo menampilkan identitas, harga, likuiditas, holder,
-          keamanan, pembanding, bendera risiko, dan panel Sumber — tiap angka
-          berkutipan ke panggilan API di baliknya.
+          Enter a ticker (e.g. JUP) or a Solana mint address, then press
+          Analyze. The memo shows identity, price, liquidity, holders,
+          security, peers, risk flags, and the Sources panel — every number
+          cited to the API call behind it.
         </p>
       )}
 
       <p className="disclaimer">
-        Memo ini berisi informasi, bukan nasihat finansial.
+        This memo is information, not financial advice.
       </p>
     </main>
   )

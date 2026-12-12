@@ -1,12 +1,12 @@
 /**
- * Wallet panel (SPEC §3.2 + §2.7, Fase 5 + Fase 7).
+ * Wallet panel (SPEC §3.2 + §2.7, Phase 5 + Phase 7).
  *
  * Read-only wallet connect via @solana/wallet-adapter (Phantom + Solflare).
  * The app only ever reads the connected PUBLIC ADDRESS — it never calls
  * signTransaction, signMessage or sendTransaction, never asks for funds,
  * and never stores a private key or seed phrase.
  *
- * Fase 7: when a wallet is connected AND a token memo is on screen, the
+ * Phase 7: when a wallet is connected AND a token memo is on screen, the
  * panel fetches POST /api/wallet (server-side W1 balances + W2 PnL) and
  * renders the ownership summary via OwnershipView. Disconnect clears the
  * panel (the connected=false branch renders the connect prompt again);
@@ -58,7 +58,7 @@ export function WalletPanel({ mint }: { mint: string | null }) {
         } catch {
           setFetchState({
             key,
-            error: 'Server mengembalikan respons yang tidak dapat dibaca.',
+            error: 'The server returned an unreadable response.',
           })
           return
         }
@@ -68,7 +68,7 @@ export function WalletPanel({ mint }: { mint: string | null }) {
         if (err instanceof Error && err.name === 'AbortError') return
         setFetchState({
           key,
-          error: 'Tidak dapat memuat kepemilikan. Periksa koneksi lalu coba lagi.',
+          error: 'Could not load ownership. Check your connection and try again.',
         })
       })
     return () => {
@@ -91,11 +91,11 @@ export function WalletPanel({ mint }: { mint: string | null }) {
 
   return (
     <section className="wallet-panel" aria-label="Wallet">
-      <h2>Kepemilikan Wallet</h2>
+      <h2>Wallet Ownership</h2>
       {connected && publicKey !== null ? (
         <div>
           <p>
-            Wallet terhubung:{' '}
+            Connected wallet:{' '}
             <a
               href={`https://solscan.io/account/${publicKey.toBase58()}`}
               target="_blank"
@@ -106,19 +106,19 @@ export function WalletPanel({ mint }: { mint: string | null }) {
             </a>
           </p>
           <p className="muted small">
-            Hanya alamat publik yang dibaca. Aplikasi ini tidak pernah meminta
-            tanda tangan, transaksi, atau dana.
+            Only the public address is read. This app never asks for a
+            signature, a transaction, or funds.
           </p>
           <WalletDisconnectButton />
 
           {ownership.kind === 'no-memo' && (
             <p className="muted">
-              Analisis token dulu untuk melihat apakah Anda memegang token itu.
+              Analyze a token first to see whether you hold it.
             </p>
           )}
           {ownership.kind === 'loading' && (
             <p className="muted" role="status">
-              Memuat kepemilikan…
+              Loading ownership…
             </p>
           )}
           {ownership.kind === 'error' && (
@@ -131,15 +131,15 @@ export function WalletPanel({ mint }: { mint: string | null }) {
               <OwnershipView summary={ownership.result.ownership} />
             ) : (
               <p className="muted" role="alert">
-                Kepemilikan tidak dapat ditampilkan: {ownership.result.reason}
+                Ownership cannot be shown: {ownership.result.reason}
               </p>
             ))}
         </div>
       ) : (
         <div>
           <p className="muted">
-            Hubungkan wallet Solana (Phantom / Solflare) untuk melihat apakah
-            Anda memegang token ini — read-only, tanpa tanda tangan.
+            Connect a Solana wallet (Phantom / Solflare) to see whether you
+            hold this token — read-only, no signature.
           </p>
           <WalletMultiButton />
         </div>

@@ -272,7 +272,7 @@
   color: #374151;
 }
 
-/* --- Verdict band (Fase 11) --------------------------------------------- */
+/* --- Verdict band (Phase 11) --------------------------------------------- */
 .verdict-band {
   display: flex;
   gap: 1rem;
@@ -642,7 +642,7 @@
   }
 }
 
-/* Watchlist (SPEC §2.5.2, Fase 10) — alert history rows reuse the flag
+/* Watchlist (SPEC §2.5.2, Phase 10) — alert history rows reuse the flag
  * dots; layout follows .memo-section conventions. */
 .alert-list {
   list-style: none;

@@ -1,5 +1,5 @@
 /**
- * Fase 7 verification: wallet ownership panel W1 + PnL W2 (SPEC §7, §2.7).
+ * Phase 7 verification: wallet ownership panel W1 + PnL W2 (SPEC §7, §2.7).
  *
  * Usage:
  *   npm run test:phase7            # fixture mode (deterministic, offline)
@@ -14,8 +14,8 @@
  *       value, share of Solana wallet value; PnL unavailable with reason.
  *   [2] summarizeOwnership — not_held (bob mint vs the same wallet).
  *   [3] summarizeOwnership — empty wallet: not_held, no division by zero.
- *   [4] summarizeOwnership — valueUsd null holding: held, "tidak dapat
- *       dinilai" path (percentage null, never $0).
+ *   [4] summarizeOwnership — valueUsd null holding: held, "cannot be
+ *       assessed" path (percentage null, never $0).
  *   [5] summarizeOwnership — PnL available (docs-sample token_stats):
  *       realized/unrealized + average buy price + trade counts.
  *   [6] handleWallet — invalid wallet / mint / missing fields rejected.
@@ -26,7 +26,7 @@
  *       on the 24h price change).
  *  [10] WalletPanel SSR — disconnected / connected+mint (loading) /
  *       connected+no-memo states.
- *  [11] The app never calls a sign/send method (same check as Fase 5).
+ *  [11] The app never calls a sign/send method (same check as Phase 5).
  *  [12] Live mode — Pro W1/W2 for the top-1 JUP holder (env key only).
  *
  * Exit code 0 = all checks pass; 1 = any check fails.
@@ -220,12 +220,12 @@ async function main() {
   const held = summarizeOwnership(holderBalances, emptyPnl, TOP1_HOLDER, JUP, FETCHED_AT)
   check('held status', held.status === 'held', held.status)
   check('balance is 1.7e9 JUP', held.holding?.balance === 1700000000.10888)
-  check('value is $318.981.527,61', held.holding?.valueUsd === 318981527.61043)
-  check('price is $0,1876361927', held.holding?.priceUsd === 0.1876361927)
-  check('24h change is -6,57%', held.holding?.change24hPct === -6.5741434190215)
+  check('value is $318,981,527.61', held.holding?.valueUsd === 318981527.61043)
+  check('price is $0.1876361927', held.holding?.priceUsd === 0.1876361927)
+  check('24h change is -6.57%', held.holding?.change24hPct === -6.5741434190215)
   check('total Solana wallet value', held.totalValueUsdSolana === 318981884.294261)
   check(
-    'percentage is ~99,9999% of Solana wallet',
+    'percentage is ~99.9999% of Solana wallet',
     held.percentageOfSolanaWallet !== null &&
       Math.abs(held.percentageOfSolanaWallet - 99.999888) < 0.0001,
     String(held.percentageOfSolanaWallet),
@@ -233,7 +233,7 @@ async function main() {
   check('PnL unavailable when token_stats is empty', held.pnl.status === 'unavailable')
   check(
     'PnL reason says no trade history',
-    (held.pnl.reason ?? '').includes('tidak mengembalikan data PnL'),
+    (held.pnl.reason ?? '').includes('no recorded trade history'),
     held.pnl.reason,
   )
 
@@ -262,7 +262,7 @@ async function main() {
   check('percentage null (no division by zero)', empty.percentageOfSolanaWallet === null)
 
   // --- [4] summarizeOwnership — valueUsd null ----------------------------------
-  console.log('\n[4] summarizeOwnership — valueUsd null (tidak dapat dinilai)')
+  console.log('\n[4] summarizeOwnership — valueUsd null (cannot be assessed)')
   const unvalued: WalletBalances = {
     walletAddress: TOP1_HOLDER,
     totalValueUsd: 1000,
@@ -284,8 +284,8 @@ async function main() {
   check('valueUsd stays null (never $0)', unvaluedSummary.holding?.valueUsd === null)
   check('percentage null when value is null', unvaluedSummary.percentageOfSolanaWallet === null)
   check(
-    'SSR renders "tidak dapat dinilai"',
-    renderOwnership(unvaluedSummary).includes('tidak dapat dinilai'),
+    'SSR renders "cannot be assessed"',
+    renderOwnership(unvaluedSummary).includes('cannot be assessed'),
   )
 
   // --- [5] summarizeOwnership — PnL available ----------------------------------
@@ -321,10 +321,10 @@ async function main() {
     fixtureSources(),
   )
   check('bad mint rejected', badMint.ok === false && badMint.error === 'invalid_input')
-  // Fase 8 QA: a bad mint reports the mint, not the wallet address.
+  // Phase 8 QA: a bad mint reports the mint, not the wallet address.
   check(
     'bad mint reason names the mint',
-    badMint.ok === false && badMint.reason === 'Alamat mint Solana tidak valid.',
+    badMint.ok === false && badMint.reason === 'Invalid Solana mint address.',
   )
   const missing = await handleWallet({}, fixtureSources())
   check('missing fields rejected', missing.ok === false && missing.error === 'invalid_input')
@@ -340,7 +340,7 @@ async function main() {
     check('ownership status is unavailable', noKey.ownership.status === 'unavailable')
     check(
       'reason mentions the Analyst key',
-      (noKey.ownership.reason ?? '').includes('key Analyst'),
+      (noKey.ownership.reason ?? '').includes('Analyst key'),
       noKey.ownership.reason,
     )
   }
@@ -376,25 +376,25 @@ async function main() {
   // --- [9] OwnershipView SSR ------------------------------------------------------
   console.log('\n[9] OwnershipView SSR')
   const heldHtml = renderOwnership(held)
-  check('held view says "Anda memegang"', heldHtml.includes('Anda memegang'))
-  check('held view shows the JUP amount', heldHtml.includes('1.700.000.000,10888'))
+  check('held view says "You hold"', heldHtml.includes('You hold'))
+  check('held view shows the JUP amount', heldHtml.includes('1,700,000,000.10888'))
   check(
-    'held view labels the percentage "dari total nilai wallet Solana"',
-    heldHtml.includes('dari total nilai wallet Solana'),
+    'held view labels the percentage "of the total Solana wallet value"',
+    heldHtml.includes('of the total Solana wallet value'),
   )
   check(
-    'held view says PnL tidak dapat dihitung',
-    heldHtml.includes('PnL tidak dapat dihitung'),
+    'held view says PnL cannot be computed',
+    heldHtml.includes('PnL cannot be computed'),
   )
   check(
     'held view never labels the 24h change as PnL',
-    !/24 jam\)\s*·[^<]*PnL/.test(heldHtml) && heldHtml.includes('/ 24 jam'),
+    !/24h\)\s*·[^<]*PnL/.test(heldHtml) && heldHtml.includes('/ 24h'),
   )
   check('held view carries the CoinGecko attribution', heldHtml.includes('Data by CoinGecko API'))
   const notHeldHtml = renderOwnership(notHeld)
   check(
     'not_held view says token is not in the wallet',
-    notHeldHtml.includes('Token ini tidak ada di wallet yang terhubung'),
+    notHeldHtml.includes('This token is not in the connected wallet'),
   )
   const unavailableHtml = renderOwnership(
     noKey.ok
@@ -421,16 +421,16 @@ async function main() {
   )
   check(
     'unavailable view shows the reason',
-    unavailableHtml.includes('Kepemilikan tidak dapat ditampilkan'),
+    unavailableHtml.includes('Ownership cannot be shown'),
   )
   const pnlHtml = renderOwnership(pnlSummary)
   check(
     'PnL-available view shows realized PnL',
-    pnlHtml.includes('Realized (sepanjang waktu)'),
+    pnlHtml.includes('Realized (all time)'),
   )
   check(
     'PnL-available view shows the average buy price',
-    pnlHtml.includes('Harga beli rata-rata'),
+    pnlHtml.includes('Average buy price'),
   )
 
   // --- [10] WalletPanel SSR --------------------------------------------------------
@@ -443,7 +443,7 @@ async function main() {
   )
   check(
     'disconnected panel says read-only, no signature',
-    disconnectedHtml.includes('read-only, tanpa tanda tangan'),
+    disconnectedHtml.includes('read-only, no signature'),
   )
   installLocalStorageStub({ walletName: JSON.stringify('Dummy Read-Only') })
   const connectedAdapter = new DummyReadOnlyAdapter()
@@ -451,13 +451,13 @@ async function main() {
   const loadingHtml = renderWalletPanel(connectedAdapter, JUP)
   check(
     'connected+mint panel shows the loading state',
-    loadingHtml.includes('Memuat kepemilikan…'),
+    loadingHtml.includes('Loading ownership…'),
     loadingHtml.slice(0, 300),
   )
   const noMemoHtml = renderWalletPanel(connectedAdapter, null)
   check(
     'connected+no-memo panel asks to analyse a token first',
-    noMemoHtml.includes('Analisis token dulu'),
+    noMemoHtml.includes('Analyze a token first'),
     noMemoHtml.slice(0, 300),
   )
 

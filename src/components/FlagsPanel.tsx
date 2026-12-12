@@ -1,5 +1,5 @@
 /**
- * Risk flags panel (SPEC §5.3, Fase 5).
+ * Risk flags panel (SPEC §5.3, Phase 5).
  *
  * Every flag shows trigger condition (threshold), observed value, status
  * and the interpretation note — plus its source citations. Flags are the
@@ -13,18 +13,18 @@ import { highlightSource } from '../lib/scroll.ts'
 type Flag = MemoDocument['flags'][number]
 
 const STATUS_LABEL: Record<string, string> = {
-  red: 'Merah',
-  yellow: 'Kuning',
-  green: 'Hijau',
-  neutral: 'Netral',
-  unknown: 'Tidak diketahui',
+  red: 'Red',
+  yellow: 'Yellow',
+  green: 'Green',
+  neutral: 'Neutral',
+  unknown: 'Unknown',
 }
 
 const STATUS_ORDER = ['red', 'yellow', 'green', 'neutral', 'unknown']
 
 export function FlagsPanel({ flags }: { flags: Flag[] }) {
   if (flags.length === 0) {
-    return <p className="muted">Tidak ada bendera untuk token ini.</p>
+    return <p className="muted">No flags for this token.</p>
   }
   const counts = new Map<string, number>()
   for (const f of flags) counts.set(f.status, (counts.get(f.status) ?? 0) + 1)
@@ -51,7 +51,7 @@ export function FlagsPanel({ flags }: { flags: Flag[] }) {
               </span>
             </p>
             <p className="flag-detail">
-              Teramati: <strong>{f.observed}</strong> · Batas: {f.threshold}
+              Observed: <strong>{f.observed}</strong> · Threshold: {f.threshold}
             </p>
             <p className="flag-note">
               <CitedText text={f.note} />{' '}
@@ -61,7 +61,7 @@ export function FlagsPanel({ flags }: { flags: Flag[] }) {
                   type="button"
                   className="cite"
                   onClick={() => highlightSource(id)}
-                  title={`Lihat sumber ${id}`}
+                  title={`View source ${id}`}
                 >
                   [{id}]
                 </button>
@@ -71,8 +71,8 @@ export function FlagsPanel({ flags }: { flags: Flag[] }) {
         ))}
       </ul>
       <p className="muted small">
-        Bendera risiko dihitung oleh agen ini dari data di atas, bukan skor
-        dari CoinGecko.
+        Risk flags are computed by this agent from the data above, not a
+        CoinGecko score.
       </p>
     </div>
   )

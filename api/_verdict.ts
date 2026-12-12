@@ -1,5 +1,5 @@
 /**
- * Verdict headline — one 0–100 score for the memo (SPEC §5.3.1, Fase 11).
+ * Verdict headline — one 0–100 score for the memo (SPEC §5.3.1, Phase 11).
  *
  * The score is computed ONLY from the deterministic risk flags the agent
  * already produced (api/_flags.ts) — it adds no new judgement, it just
@@ -43,10 +43,10 @@ export interface MemoVerdict {
 }
 
 export function verdictLabel(score: number): string {
-  if (score >= 80) return 'Risiko rendah'
-  if (score >= 60) return 'Risiko sedang'
-  if (score >= 40) return 'Risiko tinggi'
-  return 'Risiko sangat tinggi'
+  if (score >= 80) return 'Low risk'
+  if (score >= 60) return 'Moderate risk'
+  if (score >= 40) return 'High risk'
+  return 'Very high risk'
 }
 
 export function computeVerdict(flags: RiskFlag[]): MemoVerdict {
@@ -88,11 +88,11 @@ export function computeVerdict(flags: RiskFlag[]): MemoVerdict {
   score = Math.max(0, Math.min(100, score))
   const verdict =
     reds > 0
-      ? `Ditemukan ${reds} bendera merah — periksa tiap bendera merah di bawah sebelum memutuskan apa pun.`
+      ? `Found ${reds} red flag${reds === 1 ? '' : 's'} — check each red flag below before deciding anything.`
       : yellows > 0
-        ? `Tidak ada bendera merah. Ditemukan ${yellows} bendera kuning yang perlu diperiksa.`
+        ? `No red flags. Found ${yellows} yellow flag${yellows === 1 ? '' : 's'} to check.`
         : unknowns > 0
-          ? `Tidak ada bendera merah maupun kuning; ${unknowns} hal tidak diketahui.`
-          : 'Tidak ditemukan bendera merah, kuning, maupun hal yang tidak diketahui dari data di atas.'
+          ? `No red or yellow flags; ${unknowns} unknown item${unknowns === 1 ? '' : 's'}.`
+          : 'No red flags, yellow flags, or unknowns were found in the data above.'
   return { score, label: verdictLabel(score), verdict, deductions }
 }

@@ -1,5 +1,5 @@
 /**
- * Fase 12 verification: real autonomy via a scheduled GitHub Action
+ * Phase 12 verification: real autonomy via a scheduled GitHub Action
  * (SPEC §2.5.2).
  *
  * Usage:
@@ -134,8 +134,8 @@ function fixtureSellWatch(coordinated: boolean): MemoDocument['sellWatch'] {
         decreasePctOfWallet: 40,
         decreaseUsd: 80,
         decreasePctOfReserve: 0.01,
-        size: 'besar',
-        sellLabel: 'indikasi penjualan',
+        size: 'large',
+        sellLabel: 'indication of selling',
         detectedAt: '2026-12-12T01:00:00.000Z',
         explorerUrl: 'https://solscan.io/account/7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU',
         leftTop40: false,
@@ -200,7 +200,7 @@ function fixtureScheduledFile(): ScheduledAlertsFile {
         checkedAt: '2026-12-12T01:00:00.000Z',
         kind: 'price',
         severity: 'yellow',
-        message: 'JUP: harga bergerak +6,00% sejak pemeriksaan terakhir',
+        message: 'JUP: price moved +6.00% since the last check',
         detail: null,
       },
     ],
@@ -301,7 +301,7 @@ async function main() {
     checkedAt: '2026-12-12T01:00:00.000Z',
     kind: 'price',
     severity: 'yellow',
-    message: 'JUP: harga bergerak +6,00% sejak pemeriksaan terakhir',
+    message: 'JUP: price moved +6.00% since the last check',
     detail: null,
   }
   check('valid alert parses', validateScheduledAlert(goodAlert) !== null)
@@ -401,16 +401,16 @@ async function main() {
   check('corrupt JSON-shaped input → null', parseScheduledAlertsFile('not an object') === null)
 
   // --- [5b] Failure reason + retry classification ------------------------------
-  // Regression (12 Des 2026): bob failed in Actions with the generic
-  // "Pemeriksaan gagal." because a >200-char error message was replaced
+  // Regression (12 Dec 2026): bob failed in Actions with the generic
+  // "Check failed." because a >200-char error message was replaced
   // wholesale. The reason must keep the real message, truncated.
   console.log('\n[5b] Failure reason + retry classification')
   const longReason = watchErrorReason(new Error('x'.repeat(300)), 'fallback')
   check('long error message is truncated to 200 chars', longReason.length === 200)
   check(
     'short error message is kept verbatim',
-    watchErrorReason(new Error('Batas rate CoinGecko tercapai (HTTP 429)'), 'fallback') ===
-      'Batas rate CoinGecko tercapai (HTTP 429)',
+    watchErrorReason(new Error('CoinGecko rate limit reached (HTTP 429)'), 'fallback') ===
+      'CoinGecko rate limit reached (HTTP 429)',
   )
   check('non-Error falls back', watchErrorReason('nope', 'fallback') === 'fallback')
   check(
@@ -459,18 +459,18 @@ async function main() {
   const withScheduled = renderToStaticMarkup(
     <WatchlistPanel {...emptyPanelProps()} scheduled={fixtureScheduledFile()} />,
   )
-  check('scheduled section has its heading', withScheduled.includes('<h3>Peringatan terjadwal server</h3>'))
-  check('scheduled section says hourly', withScheduled.includes('Diperiksa setiap jam'))
-  check('scheduled section shows the alert message', withScheduled.includes('harga bergerak +6,00%'))
-  check('scheduled section links the run', withScheduled.includes('Lihat run'))
-  check('scheduled section notes the keyless scope', withScheduled.includes('Tanpa key API'))
-  check('scheduled section shows token status', withScheduled.includes('sudah diperiksa'))
+  check('scheduled section has its heading', withScheduled.includes('<h3>Scheduled server alerts</h3>'))
+  check('scheduled section says hourly', withScheduled.includes('Checked hourly'))
+  check('scheduled section shows the alert message', withScheduled.includes('price moved +6.00%'))
+  check('scheduled section links the run', withScheduled.includes('View run'))
+  check('scheduled section notes the keyless scope', withScheduled.includes('Without an API key'))
+  check('scheduled section shows token status', /checked Dec 12, 2026/.test(withScheduled))
   const withoutScheduled = renderToStaticMarkup(
     <WatchlistPanel {...emptyPanelProps()} scheduled={null} />,
   )
   check(
     'scheduled section stays hidden when scheduled is null',
-    !withoutScheduled.includes('<h3>Peringatan terjadwal server</h3>'),
+    !withoutScheduled.includes('<h3>Scheduled server alerts</h3>'),
   )
 
   // --- [8] Live mode -------------------------------------------------------------

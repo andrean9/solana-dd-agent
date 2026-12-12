@@ -1,20 +1,21 @@
 /**
- * Sell Watch snapshot (SPEC §2.5.1, Fase 3 decision).
+ * Sell Watch snapshot (SPEC §2.5.1, Phase 3 decision).
  *
- * STORAGE DECISION (Fase 3, dicatat di SPEC §2.5.1): localStorage di
- * browser. Setelah tiap memo terbit, klien menyimpan snapshot di
- * localStorage dengan kunci `dd-snapshot-<mint>`; pada analisis berikutnya
- * klien mengirim snapshot itu kembali sebagai `previousSnapshot` di body
- * request /api/dd. Server TIDAK menyimpan snapshot antar-invocation —
- * serverless in-memory tidak persisten, dan store server-side bersama
- * (Vercel KV / Upstash, key = mint address) adalah jalur lanjutan yang
- * didokumentasikan, bukan v1. Konsekuensi: browser/perangkat lain melihat
- * "belum ada data pembanding" — itu jawaban yang benar, bukan kegagalan.
+ * STORAGE DECISION (Phase 3, recorded in SPEC §2.5.1): localStorage in
+ * the browser. After each memo is issued, the client stores the snapshot
+ * in localStorage under the key `dd-snapshot-<mint>`; on the next analysis
+ * the client sends that snapshot back as `previousSnapshot` in the
+ * /api/dd request body. The server does NOT store snapshots between
+ * invocations — serverless in-memory storage is not persistent, and a
+ * shared server-side store (Vercel KV / Upstash, key = mint address) is
+ * the documented follow-up path, not v1. Consequence: another
+ * browser/device sees "no comparison data yet" — that is the correct
+ * answer, not a failure.
  *
- * Snapshot datang dari klien, jadi SELALU divalidasi di sini: snapshot yang
- * cacat diperlakukan sebagai "tidak ada snapshot sebelumnya" — tidak pernah
- * dipercaya mentah-mentah, tidak pernah membuat server crash. Mint di
- * snapshot harus cocok dengan token yang sedang dianalisis.
+ * The snapshot comes from the client, so it is ALWAYS validated here: a
+ * malformed snapshot is treated as "no previous snapshot" — never trusted
+ * raw, never allowed to crash the server. The mint in the snapshot must
+ * match the token being analysed.
  */
 import type { TokenBundle } from './_pipeline.ts'
 
@@ -34,7 +35,7 @@ export interface HolderSnapshot {
   holders: SnapshotHolder[]
 }
 
-/** localStorage key the client (Fase 5) uses for one mint's snapshot. */
+/** localStorage key the client (Phase 5) uses for one mint's snapshot. */
 export function snapshotStorageKey(mint: string): string {
   return `dd-snapshot-${mint}`
 }

@@ -1,6 +1,6 @@
 /**
- * "Why did it move?" explainer (SPEC §2.9, Fase 11; Ide #2 resmi di
- * halaman track).
+ * "Why did it move?" explainer (SPEC §2.9, Phase 11; official Idea #2
+ * on the track page).
  *
  * Deterministic ONLY: every sentence is a template filled with numbers
  * the pipeline already fetched (24h price change, 24h volume, top-pool
@@ -24,7 +24,7 @@ export interface MoveExplanation {
   status: 'ok' | 'unavailable'
   reason: string | null
   change24hPct: number | null
-  direction: 'naik' | 'turun' | 'datar' | null
+  direction: 'up' | 'down' | 'flat' | null
   /** 24h volume / market cap (or FDV when market cap is null). */
   turnoverPct: number | null
   /** (buys − sells) / (buys + sells) in the top pool, in percent. */
@@ -33,24 +33,24 @@ export interface MoveExplanation {
   topPoolSharePct: number | null
   /** Median 24h change across category peers, in percent. */
   peerMedianChangePct: number | null
-  peerDirection: 'searah' | 'berlawanan' | 'campuran' | null
+  peerDirection: 'same' | 'opposite' | 'mixed' | null
   trend7dPct: number | null
   trend30dPct: number | null
   lines: MoveLine[]
 }
 
 function pct(v: number): string {
-  return `${v.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
+  return `${v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
 }
 
 function usd(v: number): string {
   if (v >= 1_000_000_000) {
-    return `$${(v / 1_000_000_000).toLocaleString('id-ID', { maximumFractionDigits: 2 })} miliar`
+    return `$${(v / 1_000_000_000).toLocaleString('en-US', { maximumFractionDigits: 2 })} billion`
   }
   if (v >= 1_000_000) {
-    return `$${(v / 1_000_000).toLocaleString('id-ID', { maximumFractionDigits: 1 })} jt`
+    return `$${(v / 1_000_000).toLocaleString('en-US', { maximumFractionDigits: 1 })}M`
   }
-  return `$${v.toLocaleString('id-ID', { maximumFractionDigits: 2 })}`
+  return `$${v.toLocaleString('en-US', { maximumFractionDigits: 2 })}`
 }
 
 function median(values: number[]): number | null {
@@ -92,11 +92,11 @@ export function explainMove(bundle: TokenBundle): MoveExplanation {
     return {
       ...empty,
       reason:
-        'Perubahan harga 24 jam tidak tersedia — pergerakan tidak dapat dijelaskan.',
+        '24h price change is unavailable — the move cannot be explained.',
     }
   }
-  const direction: 'naik' | 'turun' | 'datar' =
-    change24h > 0.5 ? 'naik' : change24h < -0.5 ? 'turun' : 'datar'
+  const direction: 'up' | 'down' | 'flat' =
+    change24h > 0.5 ? 'up' : change24h < -0.5 ? 'down' : 'flat'
   const changeSrc = bundle.coin?.change24hPct !== null && bundle.coin?.change24hPct !== undefined ? coinSrc : poolsSrc
 
   // Turnover: 24h volume against market cap, else FDV.
@@ -133,26 +133,28 @@ export function explainMove(bundle: TokenBundle): MoveExplanation {
     peerMedianChangePct === null
       ? null
       : Math.sign(peerMedianChangePct) === Math.sign(change24h)
-        ? 'searah'
+        ? 'same'
         : Math.abs(peerMedianChangePct) < 0.5 && Math.abs(change24h) < 0.5
-          ? 'searah'
+          ? 'same'
           : peerMedianChangePct === 0 || change24h === 0
-            ? 'campuran'
-            : 'berlawanan'
+            ? 'mixed'
+            : 'opposite'
 
   const trend7dPct = bundle.coin?.change7dPct ?? null
   const trend30dPct = bundle.coin?.change30dPct ?? null
 
   const lines: MoveLine[] = []
+  const directionText =
+    direction === 'up' ? 'rose' : direction === 'down' ? 'fell' : 'was flat'
   lines.push({
-    text: `Harga ${direction} ${pct(Math.abs(change24h))} dalam 24 jam terakhir.`,
+    text: `Price ${directionText} ${pct(Math.abs(change24h))} in the last 24 hours.`,
     sourceIds: changeSrc,
   })
   if (turnoverPct !== null && volume24h !== null) {
     const level =
-      turnoverPct >= 20 ? 'tinggi' : turnoverPct >= 5 ? 'sedang' : 'rendah'
+      turnoverPct >= 20 ? 'high' : turnoverPct >= 5 ? 'moderate' : 'low'
     lines.push({
-      text: `Volume 24 jam ${usd(volume24h)} setara dengan ${pct(turnoverPct)} dari ${bundle.market?.marketCapUsd !== null && bundle.market?.marketCapUsd !== undefined ? 'market cap' : 'FDV'} — perputaran ${level}.`,
+      text: `24h volume of ${usd(volume24h)} equals ${pct(turnoverPct)} of ${bundle.market?.marketCapUsd !== null && bundle.market?.marketCapUsd !== undefined ? 'market cap' : 'FDV'} — ${level} turnover.`,
       sourceIds: marketSrc,
     })
   }
@@ -162,45 +164,51 @@ export function explainMove(bundle: TokenBundle): MoveExplanation {
     sells !== null
   ) {
     const abs = Math.abs(buySellImbalancePct)
-    const side = buySellImbalancePct >= 0 ? 'beli' : 'jual'
+    const side = buySellImbalancePct >= 0 ? 'buy' : 'sell'
     const strength =
       abs >= 20
-        ? `tekanan ${side} mendominasi`
+        ? `${side} pressure dominates`
         : abs >= 10
-          ? `tekanan ${side} lebih kuat`
-          : 'beli dan jual relatif berimbang'
+          ? `${side} pressure is stronger`
+          : 'buying and selling are relatively balanced'
     lines.push({
-      text: `Di pool teratas, ${buys.toLocaleString('id-ID')} transaksi beli vs ${sells.toLocaleString('id-ID')} jual (selisih ${pct(abs)} ke arah ${side}) — ${strength}.`,
+      text: `In the top pool, ${buys.toLocaleString('en-US')} buy transactions vs ${sells.toLocaleString('en-US')} sells (${pct(abs)} imbalance toward the ${side} side) — ${strength}.`,
       sourceIds: poolsSrc,
     })
   }
   if (topPoolSharePct !== null) {
     lines.push({
-      text: `Pool teratas menyumbang ${pct(topPoolSharePct)} dari volume 24 jam token ini.`,
+      text: `The top pool accounts for ${pct(topPoolSharePct)} of this token's 24h volume.`,
       sourceIds: poolsSrc,
     })
   }
   if (peerMedianChangePct !== null && peerDirection !== null) {
+    const peerDirectionText =
+      peerDirection === 'same'
+        ? 'in the same direction as its category'
+        : peerDirection === 'opposite'
+          ? 'against its category'
+          : 'mixed versus its category'
     lines.push({
-      text: `Median pembanding se-kategori bergerak ${peerMedianChangePct >= 0 ? '+' : ''}${pct(peerMedianChangePct)} dalam 24 jam — token ini bergerak ${peerDirection} dari kategorinya.`,
+      text: `Category peers moved a median of ${peerMedianChangePct >= 0 ? '+' : ''}${pct(peerMedianChangePct)} in 24 hours — this token moved ${peerDirectionText}.`,
       sourceIds: marketsSrc,
     })
   }
   const trendParts: string[] = []
   if (trend7dPct !== null) {
-    trendParts.push(`dalam 7 hari harga ${trend7dPct >= 0 ? '+' : ''}${pct(trend7dPct)}`)
+    trendParts.push(`over 7 days the price moved ${trend7dPct >= 0 ? '+' : ''}${pct(trend7dPct)}`)
   }
   if (trend30dPct !== null) {
-    trendParts.push(`dalam 30 hari ${trend30dPct >= 0 ? '+' : ''}${pct(trend30dPct)}`)
+    trendParts.push(`over 30 days ${trend30dPct >= 0 ? '+' : ''}${pct(trend30dPct)}`)
   }
   if (trendParts.length > 0) {
     lines.push({
-      text: `Tren lebih panjang: ${trendParts.join('; ')}.`,
+      text: `Longer trend: ${trendParts.join('; ')}.`,
       sourceIds: coinSrc,
     })
   }
   lines.push({
-    text: 'Penjelasan ini disusun dari data yang tersedia — korelasi, bukan penyebab pasti. Berita dan sentimen tidak diperiksa.',
+    text: 'This explanation is built from the available data — correlation, not a proven cause. News and sentiment were not checked.',
     sourceIds: [],
   })
 

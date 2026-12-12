@@ -1,5 +1,5 @@
 /**
- * Deterministic risk engine (SPEC §5.3, Fase 3).
+ * Deterministic risk engine (SPEC §5.3, Phase 3).
  *
  * Every flag is computed by CODE from the fetched data — never by the LLM.
  * Thresholds are product rules (listed in SPEC §5.3 and in README), not
@@ -8,8 +8,8 @@
  *
  * Honesty rules (SPEC §5.3, mandatory):
  *   - Null = unknown, never 0. When the value that decides a flag is null,
- *     the flag is emitted with status 'unknown' and observed 'tidak
- *     tersedia' — never green, never 0.
+ *     the flag is emitted with status 'unknown' and observed
+ *     'unavailable' — never green, never 0.
  *   - Holder count is a neutral statistic, never a green flag.
  *   - Every flag shows: trigger condition, observed value, threshold, status
  *     and a note with its interpretation limits.
@@ -52,17 +52,17 @@ function flag(
 }
 
 function fmtPct(v: number): string {
-  return `${v.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
+  return `${v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
 }
 
 function fmtUsd(v: number): string {
   if (v >= 1_000_000_000) {
-    return `$${(v / 1_000_000_000).toLocaleString('id-ID', { maximumFractionDigits: 2 })} miliar`
+    return `$${(v / 1_000_000_000).toLocaleString('en-US', { maximumFractionDigits: 2 })} billion`
   }
   if (v >= 1_000_000) {
-    return `$${(v / 1_000_000).toLocaleString('id-ID', { maximumFractionDigits: 1 })} jt`
+    return `$${(v / 1_000_000).toLocaleString('en-US', { maximumFractionDigits: 1 })}M`
   }
-  return `$${v.toLocaleString('id-ID', { maximumFractionDigits: 2 })}`
+  return `$${v.toLocaleString('en-US', { maximumFractionDigits: 2 })}`
 }
 
 export function computeFlags(
@@ -78,7 +78,7 @@ export function computeFlags(
   // flags are computed, so the RPC flags can cite it like any other call.
   const rpcSrc = sourceIdFor(bundle, 'rpc')
 
-  // --- Effective authorities: the chain wins (SPEC §3.3, Fase 11). --------
+  // --- Effective authorities: the chain wins (SPEC §3.3, Phase 11). --------
   // CoinGecko reports "no" (revoked), an address (active) or null
   // (unknown). When the RPC check succeeded, the chain value replaces
   // the CoinGecko value for the mint/freeze flags below — including
@@ -93,8 +93,8 @@ export function computeFlags(
     ? (rpcCheck?.freezeAuthority ?? null)
     : cgToEff(identity?.freezeAuthority ?? null)
   const authorityOrigin = rpcOk
-    ? 'menurut data onchain (RPC Solana)'
-    : 'menurut CoinGecko'
+    ? 'per onchain data (Solana RPC)'
+    : 'per CoinGecko'
   // M1's included top pools come from the token-data call, so when no
   // separate /pools call was made the pools data is sourced from it.
   const poolsSrc =
@@ -107,11 +107,11 @@ export function computeFlags(
     flags.push(
       flag(
         'identity',
-        'Data identitas token tidak tersedia',
+        'Token identity data unavailable',
         'unknown',
-        'tidak tersedia',
+        'unavailable',
         '—',
-        'Bendera keamanan (mint/freeze authority, honeypot, konsentrasi holder, GT Score) tidak dapat dihitung karena data identitas gagal diambil. Memo tetap terbit; bagian keamanan menampilkan alasannya.',
+        'Security flags (mint/freeze authority, honeypot, holder concentration, GT Score) cannot be computed because the identity data failed to load. The memo still issues; the security section shows the reason.',
         infoSrc,
       ),
     )
@@ -123,11 +123,11 @@ export function computeFlags(
       flags.push(
         flag(
           'mint-authority',
-          'Mint authority: status tidak diketahui',
+          'Mint authority: status unknown',
           'unknown',
-          'tidak tersedia',
+          'unavailable',
           '—',
-          'Status mint authority tidak dilaporkan API — tidak dapat dipastikan apakah mint masih bisa dilakukan.',
+          'Mint authority status is not reported by the API — it cannot be confirmed whether minting is still possible.',
           infoSrc,
         ),
       )
@@ -135,11 +135,11 @@ export function computeFlags(
       flags.push(
         flag(
           'mint-authority',
-          'Mint authority masih aktif',
+          'Mint authority still active',
           'red',
           effMint,
           'mint_authority = "no"',
-          `Pemegang mint authority masih bisa mencetak token baru. Alamat yang ditampilkan adalah alamat authority ${authorityOrigin}.`,
+          `The mint authority holder can still mint new tokens. The address shown is the authority address ${authorityOrigin}.`,
           infoSrc,
         ),
       )
@@ -150,11 +150,11 @@ export function computeFlags(
       flags.push(
         flag(
           'freeze-authority',
-          'Freeze authority: status tidak diketahui',
+          'Freeze authority: status unknown',
           'unknown',
-          'tidak tersedia',
+          'unavailable',
           '—',
-          'Status freeze authority tidak dilaporkan API — tidak dapat dipastikan apakah akun holder masih bisa dibekukan.',
+          'Freeze authority status is not reported by the API — it cannot be confirmed whether holder accounts can still be frozen.',
           infoSrc,
         ),
       )
@@ -162,11 +162,11 @@ export function computeFlags(
       flags.push(
         flag(
           'freeze-authority',
-          'Freeze authority masih aktif',
+          'Freeze authority still active',
           'red',
           effFreeze,
           'freeze_authority = "no"',
-          `Pemegang freeze authority masih bisa membekukan akun holder token ini. Alamat yang ditampilkan adalah alamat authority ${authorityOrigin}.`,
+          `The freeze authority holder can still freeze this token's holder accounts. The address shown is the authority address ${authorityOrigin}.`,
           infoSrc,
         ),
       )
@@ -178,11 +178,11 @@ export function computeFlags(
       flags.push(
         flag(
           'honeypot',
-          'Honeypot terdeteksi',
+          'Honeypot detected',
           'red',
-          'ya',
+          'yes',
           'is_honeypot = true',
-          'Token dilaporkan sebagai honeypot oleh data keamanan — penjualan kemungkinan tidak bisa dilakukan.',
+          'Token is reported as a honeypot by the security data — selling may not be possible.',
           infoSrc,
         ),
       )
@@ -194,7 +194,7 @@ export function computeFlags(
           'neutral',
           'unknown',
           '—',
-          'Status honeypot tidak diketahui — ini bukan vonis aman dan bukan vonis berbahaya; dilaporkan apa adanya.',
+          'Honeypot status is unknown — this is neither a safe verdict nor a dangerous one; reported as-is.',
           infoSrc,
         ),
       )
@@ -206,11 +206,11 @@ export function computeFlags(
       flags.push(
         flag(
           'top10-concentration',
-          'Konsentrasi top-10: tidak tersedia',
+          'Top-10 concentration: unavailable',
           'unknown',
-          'tidak tersedia',
+          'unavailable',
           '—',
-          'Distribusi holder tidak dilaporkan API — konsentrasi top-10 tidak dapat dinilai.',
+          'Holder distribution is not reported by the API — top-10 concentration cannot be assessed.',
           infoSrc,
         ),
       )
@@ -218,11 +218,11 @@ export function computeFlags(
       flags.push(
         flag(
           'top10-concentration',
-          'Konsentrasi top-10 holder sangat tinggi',
+          'Top-10 holder concentration very high',
           'red',
           fmtPct(top10),
           'top_10 > 70%',
-          'Top-10 memegang sebagian besar suplai. Angka ini mencakup alamat berlabel dan tidak otomatis berarti semuanya di tangan investor independen.',
+          'The top 10 hold most of the supply. This figure includes labeled addresses and does not automatically mean it is all in independent investors\' hands.',
           infoSrc,
         ),
       )
@@ -230,11 +230,11 @@ export function computeFlags(
       flags.push(
         flag(
           'top10-concentration',
-          'Konsentrasi top-10 holder tinggi',
+          'Top-10 holder concentration high',
           'yellow',
           fmtPct(top10),
           '50% ≤ top_10 ≤ 70%',
-          'Top-10 memegang setengah atau lebih suplai. Periksa label tiap holder — sebagian alamat berlabel bisa milik tim/vesting, tetapi label bukan bukti kepemilikan.',
+          'The top 10 hold half or more of the supply. Check each holder\'s label — some labeled addresses may belong to the team/vesting, but a label is not proof of ownership.',
           infoSrc,
         ),
       )
@@ -246,11 +246,11 @@ export function computeFlags(
       flags.push(
         flag(
           'dev-holding',
-          'Developer holding: tidak tersedia',
+          'Developer holding: unavailable',
           'unknown',
-          'tidak tersedia',
+          'unavailable',
           '—',
-          'Persentase kepemilikan developer tidak dilaporkan API.',
+          'Developer holding percentage is not reported by the API.',
           infoSrc,
         ),
       )
@@ -258,11 +258,11 @@ export function computeFlags(
       flags.push(
         flag(
           'dev-holding',
-          'Developer holding tinggi',
+          'Developer holding high',
           'yellow',
           fmtPct(dev),
           'developer_holding > 10%',
-          'Developer memegang sebagian besar suplai; penjualan developer dapat menekan harga.',
+          'The developer holds a large share of the supply; developer selling could pressure the price.',
           infoSrc,
         ),
       )
@@ -273,11 +273,11 @@ export function computeFlags(
       flags.push(
         flag(
           'launchpad',
-          'Token belum graduasi launchpad',
+          'Token has not graduated from the launchpad',
           'yellow',
-          'belum graduasi',
+          'not graduated',
           'launchpad_details.completed = true',
-          'Token masih dalam tahap launchpad; likuiditas dan distribusi bisa berubah saat graduasi.',
+          'Token is still in the launchpad stage; liquidity and distribution can change at graduation.',
           infoSrc,
         ),
       )
@@ -285,11 +285,11 @@ export function computeFlags(
       flags.push(
         flag(
           'launchpad',
-          'Status launchpad: tidak tersedia',
+          'Launchpad status: unavailable',
           'unknown',
-          'tidak tersedia',
+          'unavailable',
           '—',
-          'Data launchpad tidak dilaporkan API.',
+          'Launchpad data is not reported by the API.',
           infoSrc,
         ),
       )
@@ -300,11 +300,11 @@ export function computeFlags(
       flags.push(
         flag(
           'gt-score',
-          'GT Score: tidak tersedia',
+          'GT Score: unavailable',
           'unknown',
-          'tidak tersedia',
+          'unavailable',
           '—',
-          'GT Score tidak dilaporkan API.',
+          'GT Score is not reported by the API.',
           infoSrc,
         ),
       )
@@ -312,11 +312,11 @@ export function computeFlags(
       flags.push(
         flag(
           'gt-score',
-          'GT Score rendah',
+          'GT Score low',
           'yellow',
-          identity.gtScore.toLocaleString('id-ID', { maximumFractionDigits: 2 }),
+          identity.gtScore.toLocaleString('en-US', { maximumFractionDigits: 2 }),
           'gt_score < 50',
-          'GT Score adalah skor CoinGecko, bukan audit keamanan. Skor rendah menandakan likuiditas/aktivitas/kepercayaan yang lemah menurut metrik CoinGecko.',
+          'GT Score is a CoinGecko score, not a security audit. A low score indicates weak liquidity/activity/trust by CoinGecko\'s metrics.',
           infoSrc,
         ),
       )
@@ -329,13 +329,13 @@ export function computeFlags(
       flags.push(
         flag(
           'controls-revoked',
-          'Kontrol mint/freeze dicabut',
+          'Mint/freeze controls revoked',
           'green',
-          'mint: tidak ada, freeze: tidak ada',
-          'mint_authority = "no" dan freeze_authority = "no"',
+          'mint: none, freeze: none',
+          'mint_authority = "no" and freeze_authority = "no"',
           rpcOk
-            ? 'Label positif, BUKAN vonis "token aman": otoritas terverifikasi langsung dari chain (RPC Solana); tidak membuktikan bebas risiko lain, likuiditas aman, atau holder tidak terkonsentrasi.'
-            : 'Label positif, BUKAN vonis "token aman": tidak membuktikan bebas risiko lain, likuiditas aman, atau holder tidak terkonsentrasi.',
+            ? 'Positive label, NOT a "safe token" verdict: authorities verified directly from the chain (Solana RPC); it does not prove freedom from other risks, safe liquidity, or unconcentrated holders.'
+            : 'Positive label, NOT a "safe token" verdict: it does not prove freedom from other risks, safe liquidity, or unconcentrated holders.',
           infoSrc,
         ),
       )
@@ -348,9 +348,9 @@ export function computeFlags(
           'gt-verified',
           'GT Verified',
           'green',
-          'terverifikasi',
+          'verified',
           'gt_verified = true',
-          'Token terverifikasi oleh CoinGecko. Verifikasi bukan audit keamanan.',
+          'Token is verified by CoinGecko. Verification is not a security audit.',
           infoSrc,
         ),
       )
@@ -358,33 +358,33 @@ export function computeFlags(
       flags.push(
         flag(
           'gt-verified',
-          'GT Verified: tidak tersedia',
+          'GT Verified: unavailable',
           'unknown',
-          'tidak tersedia',
+          'unavailable',
           '—',
-          'Status verifikasi CoinGecko tidak dilaporkan API.',
+          'CoinGecko verification status is not reported by the API.',
           infoSrc,
         ),
       )
     }
   }
 
-  // --- RPC cross-check + Token-2022 extensions (SPEC §3.3, Fase 11) -----
+  // --- RPC cross-check + Token-2022 extensions (SPEC §3.3, Phase 11) -----
   if (rpcCheck !== undefined && rpcCheck !== null) {
     if (rpcCheck.status === 'ok' && identity) {
       const mintCmp = compareAuthority(identity.mintAuthority, rpcCheck.mintAuthority)
       const freezeCmp = compareAuthority(identity.freezeAuthority, rpcCheck.freezeAuthority)
       const fmtAuth = (v: string | null | undefined): string =>
-        v === undefined ? 'tidak dilaporkan' : v === null ? 'dicabut' : v
+        v === undefined ? 'not reported' : v === null ? 'revoked' : v
       if (mintCmp.match === false) {
         flags.push(
           flag(
             'rpc-mint-mismatch',
-            'Mint authority di chain berbeda dari CoinGecko',
+            'Mint authority on chain differs from CoinGecko',
             'red',
             `CoinGecko: ${fmtAuth(mintCmp.cg)}; chain: ${fmtAuth(mintCmp.chain)}`,
             'chain = CoinGecko',
-            'Chain dipakai sebagai sumber kebenaran — otoritas yang ditampilkan di memo adalah versi chain. Perbedaan ini bisa berarti data CoinGecko kedaluwarsa atau token berubah setelah data diambil.',
+            'The chain is used as the source of truth — the authority shown in the memo is the chain version. This difference may mean CoinGecko\'s data is stale or the token changed after the data was fetched.',
             rpcSrc,
           ),
         )
@@ -393,11 +393,11 @@ export function computeFlags(
         flags.push(
           flag(
             'rpc-freeze-mismatch',
-            'Freeze authority di chain berbeda dari CoinGecko',
+            'Freeze authority on chain differs from CoinGecko',
             'red',
             `CoinGecko: ${fmtAuth(freezeCmp.cg)}; chain: ${fmtAuth(freezeCmp.chain)}`,
             'chain = CoinGecko',
-            'Chain dipakai sebagai sumber kebenaran — otoritas yang ditampilkan di memo adalah versi chain. Perbedaan ini bisa berarti data CoinGecko kedaluwarsa atau token berubah setelah data diambil.',
+            'The chain is used as the source of truth — the authority shown in the memo is the chain version. This difference may mean CoinGecko\'s data is stale or the token changed after the data was fetched.',
             rpcSrc,
           ),
         )
@@ -406,11 +406,11 @@ export function computeFlags(
         flags.push(
           flag(
             'rpc-verified',
-            'Otoritas terverifikasi via RPC Solana',
+            'Authorities verified via Solana RPC',
             'green',
-            'mint + freeze sesuai CoinGecko',
+            'mint + freeze match CoinGecko',
             'chain = CoinGecko',
-            'Mint dan freeze authority yang dilaporkan CoinGecko cocok dengan data akun mint di chain.',
+            'The mint and freeze authorities reported by CoinGecko match the mint account data on chain.',
             rpcSrc,
           ),
         )
@@ -418,29 +418,29 @@ export function computeFlags(
       for (const ext of rpcCheck.extensions) {
         if (ext.type === 12) {
           const delegate =
-            (ext.detail?.delegate as string | undefined) ?? 'tidak diketahui'
+            (ext.detail?.delegate as string | undefined) ?? 'unknown'
           flags.push(
             flag(
               'token2022-permanent-delegate',
-              'Permanent delegate aktif (Token-2022)',
+              'Permanent delegate active (Token-2022)',
               'red',
               delegate,
-              'tidak ada permanent delegate',
-              'Permanent delegate bisa memindahkan atau membakar token dari dompet holder mana pun, dan tidak bisa dicabut selama mint ada.',
+              'no permanent delegate',
+              'A permanent delegate can transfer or burn tokens from any holder\'s wallet, and cannot be revoked while the mint exists.',
               rpcSrc,
             ),
           )
         } else if (ext.type === 14) {
           const program =
-            (ext.detail?.programId as string | undefined) ?? 'tidak diketahui'
+            (ext.detail?.programId as string | undefined) ?? 'unknown'
           flags.push(
             flag(
               'token2022-transfer-hook',
-              'Transfer hook aktif (Token-2022)',
+              'Transfer hook active (Token-2022)',
               'yellow',
               program,
-              'tidak ada transfer hook',
-              'Setiap transfer memanggil program hook ini — program itu bisa menolak transfer, termasuk penjualan.',
+              'no transfer hook',
+              'Every transfer calls this hook program — that program can reject transfers, including sells.',
               rpcSrc,
             ),
           )
@@ -452,13 +452,13 @@ export function computeFlags(
           flags.push(
             flag(
               'token2022-transfer-fee',
-              'Transfer fee aktif (Token-2022)',
+              'Transfer fee active (Token-2022)',
               'yellow',
               maxBps !== null
-                ? `fee maks ${maxBps.toLocaleString('id-ID')} bps (${(maxBps / 100).toLocaleString('id-ID', { maximumFractionDigits: 2 })}%)`
-                : 'fee aktif (besaran tidak terbaca)',
-              'tidak ada transfer fee',
-              'Setiap transfer dipotong fee sampai batas itu; fee authority bisa mengubah tarif di dalam batas.',
+                ? `max fee ${maxBps.toLocaleString('en-US')} bps (${(maxBps / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%)`
+                : 'fee active (amount unreadable)',
+              'no transfer fee',
+              'Every transfer is charged a fee up to that cap; the fee authority can change the rate within the cap.',
               rpcSrc,
             ),
           )
@@ -466,11 +466,11 @@ export function computeFlags(
           flags.push(
             flag(
               'token2022-non-transferable',
-              'Token tidak dapat ditransfer (Token-2022)',
+              'Token is non-transferable (Token-2022)',
               'red',
               'non-transferable',
-              'token dapat ditransfer',
-              'Token dari mint ini tidak bisa dipindahkan antar-dompet — penjualan di DEX tidak dimungkinkan.',
+              'token is transferable',
+              'Tokens from this mint cannot move between wallets — selling on a DEX is not possible.',
               rpcSrc,
             ),
           )
@@ -481,25 +481,25 @@ export function computeFlags(
           flags.push(
             flag(
               'token2022-default-frozen',
-              'Akun baru berstatus frozen (Token-2022)',
+              'New accounts start frozen (Token-2022)',
               'red',
               'default account state: frozen',
-              'default account state bukan frozen',
-              'Akun token baru dari mint ini mulai dalam keadaan frozen — holder tidak bisa transfer sampai akunnya dicairkan.',
+              'default account state is not frozen',
+              'New token accounts from this mint start frozen — holders cannot transfer until their account is thawed.',
               rpcSrc,
             ),
           )
         } else if (ext.type === 3) {
           const authority =
-            (ext.detail?.authority as string | undefined) ?? 'tidak diketahui'
+            (ext.detail?.authority as string | undefined) ?? 'unknown'
           flags.push(
             flag(
               'token2022-mint-close',
-              'Mint close authority aktif (Token-2022)',
+              'Mint close authority active (Token-2022)',
               'yellow',
               authority,
-              'tidak ada mint close authority',
-              'Pemegang mint close authority bisa menutup akun mint (bukan akun holder) — risikonya kecil untuk holder, tetapi tetap dicatat.',
+              'no mint close authority',
+              'The mint close authority holder can close the mint account (not holder accounts) — the risk to holders is small, but it is still recorded.',
               rpcSrc,
             ),
           )
@@ -509,12 +509,12 @@ export function computeFlags(
       flags.push(
         flag(
           'rpc-check',
-          'Verifikasi onchain (RPC): tidak tersedia',
+          'Onchain verification (RPC): unavailable',
           'unknown',
-          'tidak tersedia',
+          'unavailable',
           '—',
           rpcCheck.reason ??
-            'Pemeriksaan onchain tidak dapat dilakukan — otoritas yang ditampilkan berasal dari CoinGecko saja, tanpa cross-check chain.',
+            'The onchain check could not be performed — the authorities shown come from CoinGecko alone, without a chain cross-check.',
           rpcSrc,
         ),
       )
@@ -527,22 +527,22 @@ export function computeFlags(
     flags.push(
       flag(
         'low-liquidity',
-        'Likuiditas pool teratas: tidak tersedia',
+        'Top pool liquidity: unavailable',
         'unknown',
-        'tidak tersedia',
+        'unavailable',
         '—',
-        'Tidak ada data pool — likuiditas tidak dapat dinilai.',
+        'No pool data — liquidity cannot be assessed.',
         poolsSrc,
       ),
     )
     flags.push(
       flag(
         'pool-age',
-        'Umur pool: tidak tersedia',
+        'Pool age: unavailable',
         'unknown',
-        'tidak tersedia',
+        'unavailable',
         '—',
-        'Tidak ada data pool — umur pool tidak dapat dinilai.',
+        'No pool data — pool age cannot be assessed.',
         poolsSrc,
       ),
     )
@@ -551,11 +551,11 @@ export function computeFlags(
       flags.push(
         flag(
           'low-liquidity',
-          'Likuiditas pool teratas: tidak tersedia',
+          'Top pool liquidity: unavailable',
           'unknown',
-          'tidak tersedia',
+          'unavailable',
           '—',
-          'Reserve pool tidak dilaporkan API.',
+          'Pool reserve is not reported by the API.',
           poolsSrc,
         ),
       )
@@ -563,11 +563,11 @@ export function computeFlags(
       flags.push(
         flag(
           'low-liquidity',
-          'Likuiditas pool teratas rendah',
+          'Top pool liquidity low',
           'red',
           fmtUsd(topPool.reserveUsd),
-          'reserve pool #1 < $10.000',
-          'Reserve pool sangat kecil; slippage bisa besar dan likuiditas bisa ditarik dengan cepat. Reserve adalah nilai cadangan pool, bukan jaminan kedalaman likuiditas untuk transaksi tertentu.',
+          'pool #1 reserve < $10,000',
+          'Pool reserve is very small; slippage can be large and liquidity can be pulled quickly. Reserve is the pool\'s reserve value, not a guarantee of liquidity depth for any given trade.',
           poolsSrc,
         ),
       )
@@ -577,11 +577,11 @@ export function computeFlags(
       flags.push(
         flag(
           'pool-age',
-          'Umur pool: tidak tersedia',
+          'Pool age: unavailable',
           'unknown',
-          'tidak tersedia',
+          'unavailable',
           '—',
-          'Tanggal pembuatan pool tidak dilaporkan API.',
+          'Pool creation date is not reported by the API.',
           poolsSrc,
         ),
       )
@@ -592,11 +592,11 @@ export function computeFlags(
         flags.push(
           flag(
             'pool-age',
-            'Pool masih sangat baru',
+            'Pool is still very new',
             'yellow',
-            `${ageDays.toLocaleString('id-ID', { maximumFractionDigits: 1 })} hari`,
-            'umur pool < 7 hari',
-            'Pool baru belum teruji; likuiditas dan harga bisa berubah cepat.',
+            `${ageDays.toLocaleString('en-US', { maximumFractionDigits: 1 })} days`,
+            'pool age < 7 days',
+            'A new pool is untested; liquidity and price can change quickly.',
             poolsSrc,
           ),
         )
@@ -610,11 +610,11 @@ export function computeFlags(
     flags.push(
       flag(
         'low-volume',
-        'Volume 24 jam: tidak tersedia',
+        '24h volume: unavailable',
         'unknown',
-        'tidak tersedia',
+        'unavailable',
         '—',
-        'Volume 24 jam tidak dilaporkan API.',
+        '24h volume is not reported by the API.',
         marketSrc,
       ),
     )
@@ -622,11 +622,11 @@ export function computeFlags(
     flags.push(
       flag(
         'low-volume',
-        'Volume 24 jam rendah',
+        '24h volume low',
         'yellow',
         fmtUsd(volume24h),
-        'volume_usd.h24 < $10.000',
-        'Volume harian kecil — harga bisa bergerak tajam dari sedikit transaksi.',
+        'volume_usd.h24 < $10,000',
+        'Daily volume is small — the price can move sharply on a few trades.',
         marketSrc,
       ),
     )
@@ -634,17 +634,17 @@ export function computeFlags(
 
   // --- Sell Watch flags (only when a diff actually ran and found sales) -----
   if (sellWatch && sellWatch.status === 'ok') {
-    const bigEvents = sellWatch.events.filter((e) => e.size === 'besar')
+    const bigEvents = sellWatch.events.filter((e) => e.size === 'large')
     const swSrc = sourceIdFor(bundle, 'holders')
     if (bigEvents.length > 0) {
       flags.push(
         flag(
           'sell-big',
-          'Penjualan top holder besar — indikasi',
+          'Large top-holder selling — indication',
           'yellow',
-          `${bigEvents.length} dompet menjual besar`,
-          'penurunan ≥ 25% saldo dompet ATAU ≥ 5% pool reserve',
-          'Indikasi penjualan, bukan kepastian — penurunan saldo bisa juga transfer antar-dompet sendiri, migrasi wallet, atau pemindahan ke custody/exchange.',
+          `${bigEvents.length} wallet${bigEvents.length === 1 ? '' : 's'} selling large`,
+          'decrease ≥ 25% of wallet balance OR ≥ 5% of pool reserve',
+          'Indication of selling, not certainty — a balance decrease can also be a transfer between own wallets, a wallet migration, or a move to custody/an exchange.',
           swSrc,
         ),
       )
@@ -653,11 +653,11 @@ export function computeFlags(
       flags.push(
         flag(
           'sell-coordinated',
-          'Penjualan top holder terkoordinasi — indikasi',
+          'Coordinated top-holder selling — indication',
           'red',
-          `${sellWatch.sellingWallets} dompet menjual dalam satu jendela`,
-          '≥ 3 dompet top-10 menjual dalam jendela yang sama',
-          'Indikasi penjualan, bukan kepastian — beberapa dompet bisa milik pihak yang sama atau bergerak karena alasan yang sama.',
+          `${sellWatch.sellingWallets} wallets selling in one window`,
+          '≥ 3 top-10 wallets selling in the same window',
+          'Indication of selling, not certainty — several wallets may belong to the same party or move for the same reason.',
           swSrc,
         ),
       )
@@ -665,18 +665,18 @@ export function computeFlags(
     if (sellWatch.totalBig) {
       const observed =
         sellWatch.totalDecreasePctOfTop10 !== null
-          ? `total penurunan ${fmtPct(sellWatch.totalDecreasePctOfTop10)} dari kepemilikan top-10`
+          ? `total decrease ${fmtPct(sellWatch.totalDecreasePctOfTop10)} of top-10 holdings`
           : sellWatch.totalDecreasePctOfReserve !== null
-            ? `total penurunan ${fmtPct(sellWatch.totalDecreasePctOfReserve)} dari pool reserve`
-            : 'total penurunan besar'
+            ? `total decrease ${fmtPct(sellWatch.totalDecreasePctOfReserve)} of pool reserve`
+            : 'large total decrease'
       flags.push(
         flag(
           'sell-total',
-          'Total penurunan top-10 besar — indikasi',
+          'Large total top-10 decrease — indication',
           'red',
           observed,
-          'total penurunan ≥ 10% kepemilikan top-10 ATAU ≥ 5% pool reserve',
-          'Indikasi penjualan, bukan kepastian — lihat tiap event di bagian Sell Watch untuk detail per dompet.',
+          'total decrease ≥ 10% of top-10 holdings OR ≥ 5% of pool reserve',
+          'Indication of selling, not certainty — see each event in the Sell Watch section for per-wallet detail.',
           swSrc,
         ),
       )

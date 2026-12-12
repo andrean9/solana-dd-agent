@@ -1,7 +1,7 @@
 /**
- * LLM synthesis (SPEC §5.1–§5.2, Fase 6).
+ * LLM synthesis (SPEC §5.1–§5.2, Phase 6).
  *
- * One Gemini call per memo. The LLM ONLY writes the "Analisis Agen"
+ * One Gemini call per memo. The LLM ONLY writes the "Agent Analysis"
  * section (plus a short narrative summary) — every number in the memo
  * itself is rendered deterministically by code (api/_memo.ts), never by
  * the LLM.
@@ -11,10 +11,10 @@
  *      from the deterministic memo — never raw API payloads, never an
  *      open-ended question.
  *   2. Post-LLM validation: every number in the LLM text is extracted,
- *      normalised (Indonesian formatting: '.' thousands, ',' decimal,
- *      "jt"/"miliar" suffixes) and checked against the numbers the
+ *      normalised (English formatting: ',' thousands, '.' decimal,
+ *      "billion"/"M"/"K" suffixes) and checked against the numbers the
  *      facts license. A sentence with an unsupported number is removed
- *      and replaced with "[dihapus — tidak didukung data]".
+ *      and replaced with "[removed — not supported by data]".
  *   3. Citations [S#]/[D#] that do not resolve to a memo source are
  *      stripped before validation (so a citation id can never be
  *      mistaken for a number, and a fake citation never reaches the UI).
@@ -27,11 +27,11 @@
  * model and one on the fallback model (HTTP errors only — a timeout
  * goes straight to template so the 30 s function budget holds). No
  * `thinkingConfig`: it is the prime suspect for the 400 the lite model
- * answered on the live deploy (Fase 9), and it did not stop the flash
+ * answered on the live deploy (Phase 9), and it did not stop the flash
  * alias from timing out. No new dependency: the SDK (@google/genai,
  * named in SPEC §4.2) is the same REST call behind a large package;
  * the repo's minimal-dependency principle (see the @vercel/node
- * removal in Fase 3) applies here.
+ * removal in Phase 3) applies here.
  */
 import type { MemoDocument, MemoAnalysis } from './_memo.ts'
 
@@ -55,7 +55,7 @@ export interface LlmClient {
 }
 
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models'
-// Alias models, not pinned versions (Fase 9, 12 Des 2026): the pinned
+// Alias models, not pinned versions (Phase 9, 12 Dec 2026): the pinned
 // gemini-2.5-flash / gemini-2.5-flash-lite answered 404 for the key in
 // the Vercel dashboard, while the *-latest aliases are the free-tier
 // models verified live for this project. Lite is PRIMARY: the flash
@@ -65,59 +65,64 @@ const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models'
 const DEFAULT_MODEL = 'gemini-flash-lite-latest'
 const DEFAULT_FALLBACK_MODEL = 'gemini-flash-latest'
 const LLM_TIMEOUT_MS = 12_000
-// 4096, not 1200 (Fase 9): the *-latest aliases think before answering
+// 4096, not 1200 (Phase 9): the *-latest aliases think before answering
 // and thinking tokens count against the output budget — 1200 could
 // truncate the JSON reply mid-object.
 const MAX_OUTPUT_TOKENS = 4096
 
 // ---------------------------------------------------------------------------
-// Number handling (Indonesian formatting).
+// Number handling (English formatting: ',' thousands, '.' decimal).
 // ---------------------------------------------------------------------------
 
 const DATE_PATTERN =
-  /\b\d{1,2}\s+(Jan|Feb|Mar|Apr|Mei|Jun|Jul|Agu|Sep|Okt|Nov|Des)\s+\d{4}\b/gi
-const YEAR_PATTERN = /\b(19|20)\d{2}\b/g
+  /\b(?:\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{1,2},?\s+\d{4})\b/gi
+// A bare year is stripped, but never the fractional part of a decimal
+// price: "0.1962" / "1.2026" are numbers, not the years 1962 / 2026
+// (English '.' decimals make this collision possible).
+const YEAR_PATTERN = /(?<![\d.,])\b(19|20)\d{2}\b/g
+// Suffixes the facts produce ("$1.35 billion", "$1.4M", "64.71%") plus the
+// plain-English equivalents an LLM may write ("1.4 million", "$1.35B").
+// Single-letter M/K/B must be uppercase AND directly attached to the
+// number (no space), so e.g. "10 mint" never reads as 10 million; the
+// word suffixes may follow a space ("1.35 billion").
 const NUMBER_TOKEN =
-  /-?\d[\d.,]*\s*(jt|juta|miliar|milyar|ribu|rb|%)?/gi
+  /-?\d[\d.,]*(?:\s*(?:[Bb]illion|[Mm]illion|[Tt]housand|%)|(?:M|K|B)(?![A-Za-z]))?/g
 
 /** Normalise one number token to a canonical float, or null. */
 export function parseNumberToken(raw: string): number | null {
-  let s = raw.trim().toLowerCase()
+  let s = raw.trim()
   let mult = 1
-  if (s.endsWith('miliar') || s.endsWith('milyar')) {
+  if (/billion$/i.test(s)) {
     mult = 1e9
-    s = s.replace(/miliar|milyar/, '').trim()
-  } else if (s.endsWith('jt') || s.endsWith('juta')) {
+    s = s.replace(/billion$/i, '').trim()
+  } else if (/million$/i.test(s)) {
     mult = 1e6
-    s = s.replace(/jt|juta/, '').trim()
-  } else if (s.endsWith('ribu') || s.endsWith('rb')) {
+    s = s.replace(/million$/i, '').trim()
+  } else if (/thousand$/i.test(s)) {
     mult = 1e3
-    s = s.replace(/ribu|rb/, '').trim()
+    s = s.replace(/thousand$/i, '').trim()
+  } else if (s.endsWith('B')) {
+    mult = 1e9
+    s = s.slice(0, -1).trim()
+  } else if (s.endsWith('M')) {
+    mult = 1e6
+    s = s.slice(0, -1).trim()
+  } else if (s.endsWith('K')) {
+    mult = 1e3
+    s = s.slice(0, -1).trim()
   }
   s = s.replace(/%$/, '').replace(/^\$/, '').trim()
   if (s === '') return null
-  let n: number
-  if (s.includes(',')) {
-    // Decimal comma: '.' are thousands separators.
-    n = Number.parseFloat(s.replace(/\./g, '').replace(',', '.'))
-  } else if (s.includes('.')) {
-    const groups = s.split('.')
-    // All groups after the first exactly 3 digits → thousands separators.
-    if (groups.slice(1).every((g) => g.length === 3)) {
-      n = Number.parseFloat(groups.join(''))
-    } else {
-      n = Number.parseFloat(s)
-    }
-  } else {
-    n = Number.parseFloat(s)
-  }
+  // English formatting: ',' are thousands separators, '.' is the decimal
+  // point ("824,498", "0.1962", "64.71"). Plain integers pass through.
+  const n = Number.parseFloat(s.replace(/,/g, ''))
   if (!Number.isFinite(n)) return null
   return n * mult
 }
 
 /**
  * All numbers a piece of text licenses. Dates and bare years are stripped
- * first — "11 Des 2026" is a date, not a number the LLM invented.
+ * first — "11 Dec 2026" is a date, not a number the LLM invented.
  */
 export function extractNumbers(text: string): number[] {
   const clean = text
@@ -141,7 +146,7 @@ function numberAllowed(n: number, allowed: number[]): boolean {
 // ---------------------------------------------------------------------------
 
 function pct2(v: number): string {
-  return `${v.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
+  return `${v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
 }
 
 /**
@@ -162,18 +167,18 @@ export function buildFacts(memo: MemoDocument): Fact[] {
   }
   const f = memo.facts
   const src = (key: string): string[] => f[key]?.sourceIds ?? []
-  add('Harga token', f['F1-price']?.value ?? 'tidak tersedia', src('F1-price'))
-  add('FDV', f['F2-fdv']?.value ?? 'tidak tersedia', src('F2-fdv'))
-  add('GT Score', f['F3-gt-score']?.value ?? 'tidak tersedia', src('F3-gt-score'))
-  add('Jumlah holder', f['F4-holders']?.value ?? 'tidak tersedia', src('F4-holders'))
-  add('Top-10 holder', f['F5-top10']?.value ?? 'tidak tersedia', src('F5-top10'))
-  add('Reserve pool teratas', f['F6-reserve']?.value ?? 'tidak tersedia', src('F6-reserve'))
-  add('Volume 24 jam', f['F7-volume24h']?.value ?? 'tidak tersedia', src('F7-volume24h'))
-  // Fase 11: the verdict score and the 24h move (F8/F9) license the
+  add('Token price', f['F1-price']?.value ?? 'unavailable', src('F1-price'))
+  add('FDV', f['F2-fdv']?.value ?? 'unavailable', src('F2-fdv'))
+  add('GT Score', f['F3-gt-score']?.value ?? 'unavailable', src('F3-gt-score'))
+  add('Holder count', f['F4-holders']?.value ?? 'unavailable', src('F4-holders'))
+  add('Top-10 holders', f['F5-top10']?.value ?? 'unavailable', src('F5-top10'))
+  add('Top pool reserve', f['F6-reserve']?.value ?? 'unavailable', src('F6-reserve'))
+  add('24h volume', f['F7-volume24h']?.value ?? 'unavailable', src('F7-volume24h'))
+  // Phase 11: the verdict score and the 24h move (F8/F9) license the
   // numbers the summary's verdict sentence uses — without them the
   // validator would strip that sentence from the template narrative.
-  add('Skor due-diligence', f['F8-verdict']?.value ?? 'tidak tersedia', src('F8-verdict'))
-  add('Pergerakan harga 24 jam', f['F9-move']?.value ?? 'tidak tersedia', src('F9-move'))
+  add('Due-diligence score', f['F8-verdict']?.value ?? 'unavailable', src('F8-verdict'))
+  add('24h price move', f['F9-move']?.value ?? 'unavailable', src('F9-move'))
   // Derived entries (agent-computed, with their own D-ids in the memo).
   for (const d of memo.derived) {
     add(d.label, d.value, d.sourceIds)
@@ -184,14 +189,14 @@ export function buildFacts(memo: MemoDocument): Fact[] {
   const unknowns = memo.flags.filter((x) => x.status === 'unknown')
   const greens = memo.flags.filter((x) => x.status === 'green')
   add(
-    'Jumlah bendera',
-    `${reds.length} merah, ${yellows.length} kuning, ${greens.length} hijau, ${unknowns.length} tidak diketahui`,
+    'Flag counts',
+    `${reds.length} red, ${yellows.length} yellow, ${greens.length} green, ${unknowns.length} unknown`,
     [],
   )
   for (const flag of memo.flags) {
     add(
-      `Bendera: ${flag.name}`,
-      `${flag.observed} (batas: ${flag.threshold}; status: ${flag.status})`,
+      `Flag: ${flag.name}`,
+      `${flag.observed} (threshold: ${flag.threshold}; status: ${flag.status})`,
       flag.sourceIds,
     )
   }
@@ -201,28 +206,28 @@ export function buildFacts(memo: MemoDocument): Fact[] {
     add(
       'Sell Watch',
       sw.status === 'ok'
-        ? `${sw.sellingWallets} dompet top-10 terdeteksi menjual; ${sw.events.filter((e) => e.size === 'besar').length} di antaranya besar; terkoordinasi: ${sw.coordinated ? 'ya' : 'tidak'}; total besar: ${sw.totalBig ? 'ya' : 'tidak'}`
+        ? `${sw.sellingWallets} top-10 wallets detected selling; ${sw.events.filter((e) => e.size === 'large').length} of them large; coordinated: ${sw.coordinated ? 'yes' : 'no'}; total large: ${sw.totalBig ? 'yes' : 'no'}`
         : `status: ${sw.status}${sw.reason ? ` — ${sw.reason}` : ''}`,
       sw.sourceIds,
     )
     for (const e of sw.events) {
       add(
-        `Penjualan ${e.address.slice(0, 8)}…`,
-        `berkurang ${pct2(e.decreasePctOfWallet)} dari saldo dompet${e.decreasePctOfReserve !== null ? `; ${pct2(e.decreasePctOfReserve)} dari pool reserve` : ''} (ukuran: ${e.size}; label: ${e.sellLabel})`,
+        `Selling ${e.address.slice(0, 8)}…`,
+        `down ${pct2(e.decreasePctOfWallet)} of wallet balance${e.decreasePctOfReserve !== null ? `; ${pct2(e.decreasePctOfReserve)} of pool reserve` : ''} (size: ${e.size === 'large' ? 'large' : 'small'}; label: ${e.sellLabel})`,
         sw.sourceIds,
       )
     }
   }
   // Peers + chart windows (numbers the LLM may legitimately repeat).
   add(
-    'Pembanding se-kategori',
+    'Category peers',
     memo.peers.length > 0
-      ? `${memo.peers.length} pembanding dalam kategori ${memo.peerCategory ?? 'tidak tersedia'}`
-      : 'tidak tersedia',
+      ? `${memo.peers.length} peers in the ${memo.peerCategory ?? 'unavailable'} category`
+      : 'unavailable',
     [],
   )
-  add('Jendela waktu data', '24 jam, 7 hari, 30 hari; tabel holder top-10 dan top-40', [])
-  // Deterministic ratios the Analisis Agen is explicitly asked to discuss
+  add('Data time windows', '24 hours, 7 days, 30 days; top-10 and top-40 holder tables', [])
+  // Deterministic ratios the Agent Analysis is explicitly asked to discuss
   // (SPEC §5.2 rule 7): computed here from the fact values, so the LLM
   // never has to do arithmetic and the validator can check the result.
   const fdvNum = memo.token.fdvUsd
@@ -230,14 +235,14 @@ export function buildFacts(memo: MemoDocument): Fact[] {
   const volumeNum = extractNumbers(f['F7-volume24h']?.value ?? '')[0] ?? null
   if (fdvNum !== null && reserveNum !== null && fdvNum > 0) {
     add(
-      'Rasio reserve terhadap FDV (reserve pool teratas dibagi FDV)',
+      'Reserve-to-FDV ratio (top pool reserve divided by FDV)',
       pct2((reserveNum / fdvNum) * 100),
       src('F6-reserve'),
     )
   }
   if (fdvNum !== null && volumeNum !== null && fdvNum > 0) {
     add(
-      'Rasio volume 24 jam terhadap FDV (volume 24 jam dibagi FDV)',
+      '24h volume-to-FDV ratio (24h volume divided by FDV)',
       pct2((volumeNum / fdvNum) * 100),
       src('F7-volume24h'),
     )
@@ -260,14 +265,14 @@ export function allowedNumbers(facts: Fact[]): number[] {
 // ---------------------------------------------------------------------------
 
 const SYSTEM_PROMPT = [
-  'Kamu adalah analis token Solana. Tulis HANYA dari fakta di bawah ini.',
-  'Setiap angka WAJIB disalin persis dari daftar fakta (format yang sama) dan memakai kutipan [S#] dari daftar sumber.',
-  'Bila suatu data "tidak tersedia", tulis "tidak tersedia" — JANGAN mengisi dengan perkiraan.',
-  'Jangan memberi rekomendasi beli/jual. Jangan memakai kata "aman" sebagai vonis. Jangan menyebut angka yang tidak ada di daftar fakta. Jangan menyebut tanggal.',
-  'Jawab HANYA dalam JSON: {"ringkasan": "...", "analisis_agen": "..."}.',
-  'Ringkasan: maksimal 5 kalimat, merangkum token, harga, likuiditas, holder, dan bendera terpenting.',
-  'Analisis Agen: 3-5 kalimat sintesis — hubungkan korelasi antar-metrik (mis. rasio reserve terhadap FDV; kontras konsentrasi top-10 dengan label holder); tiap klaim memakai kutipan [S#].',
-  'Memo ini berisi informasi, bukan nasihat finansial.',
+  'You are a Solana token analyst. Write ONLY from the facts below, in English.',
+  'Every number MUST be copied exactly from the fact list (same format) and carry a citation [S#] from the source list.',
+  'When a data point is "unavailable", write "unavailable" — do NOT fill it in with an estimate.',
+  'Do not give buy/sell recommendations. Do not use the word "safe" as a verdict. Do not mention any number that is not in the fact list. Do not mention dates.',
+  'Answer ONLY in JSON: {"summary": "...", "agent_analysis": "..."} — both values written in English.',
+  'summary: at most 5 sentences, summarising the token, price, liquidity, holders, and the most important flags.',
+  'agent_analysis (Agent Analysis): 3-5 sentences of synthesis — connect correlations between metrics (e.g. the reserve-to-FDV ratio; contrast top-10 concentration with holder labels); every claim carries a citation [S#].',
+  'This memo is information, not financial advice.',
 ].join(' ')
 
 export function buildAnalysisPrompt(
@@ -281,9 +286,9 @@ export function buildAnalysisPrompt(
   const user = [
     `Token: ${memo.token.name ?? memo.token.ticker ?? memo.token.mint} (${memo.token.ticker ?? '—'})`,
     `Mint: ${memo.token.mint}`,
-    'Fakta:',
+    'Facts:',
     ...lines,
-    'Tulis ringkasan dan Analisis Agen dari fakta di atas.',
+    'Write the summary and the Agent Analysis from the facts above, in English.',
   ].join('\n')
   return { system: SYSTEM_PROMPT, user }
 }
@@ -292,7 +297,7 @@ export function buildAnalysisPrompt(
 // Post-LLM validation.
 // ---------------------------------------------------------------------------
 
-export const REMOVED_SENTENCE_MARKER = '[dihapus — tidak didukung data]'
+export const REMOVED_SENTENCE_MARKER = '[removed — not supported by data]'
 
 function splitSentences(text: string): string[] {
   return text
@@ -332,7 +337,7 @@ export function validateAnalysisText(
     // Probe without ANY citation token: a valid "[S12]" must never be
     // read as the number 12. The kept sentence still carries its
     // (valid) citations — only the probe is stripped. Combined
-    // citations ("[S1, S2]") use the same form the Fase 4 citation
+    // citations ("[S1, S2]") use the same form the Phase 4 citation
     // check accepts, so the probe strips those too.
     const probe = sentence.replace(
       /\[[SD]\d+(?:\s*,\s*[SD]?\d+)*\]/g,
@@ -349,29 +354,29 @@ export function validateAnalysisText(
   return { kept: kept.join(' '), removed }
 }
 
-/** Parse the LLM reply: tolerant JSON extraction of ringkasan + analisis_agen. */
+/** Parse the LLM reply: tolerant JSON extraction of summary + agent_analysis. */
 export function parseAnalysisResponse(text: string): {
-  ringkasan: string | null
-  analisisAgen: string | null
+  summary: string | null
+  agentAnalysis: string | null
 } {
   const trimmed = text.trim()
   const start = trimmed.indexOf('{')
   const end = trimmed.lastIndexOf('}')
   if (start === -1 || end === -1 || end <= start) {
-    return { ringkasan: null, analisisAgen: null }
+    return { summary: null, agentAnalysis: null }
   }
   try {
     const obj = JSON.parse(trimmed.slice(start, end + 1)) as Record<
       string,
       unknown
     >
-    const ringkasan =
-      typeof obj.ringkasan === 'string' ? obj.ringkasan.trim() : null
-    const analisisAgen =
-      typeof obj.analisis_agen === 'string' ? obj.analisis_agen.trim() : null
-    return { ringkasan, analisisAgen }
+    const summary =
+      typeof obj.summary === 'string' ? obj.summary.trim() : null
+    const agentAnalysis =
+      typeof obj.agent_analysis === 'string' ? obj.agent_analysis.trim() : null
+    return { summary, agentAnalysis }
   } catch {
-    return { ringkasan: null, analisisAgen: null }
+    return { summary: null, agentAnalysis: null }
   }
 }
 
@@ -385,11 +390,11 @@ export function renderTemplateAnalysis(
 ): { narrative: string; agentAnalysis: string } {
   const byLabel = (label: string): Fact | undefined =>
     facts.find((f) => f.label === label)
-  const reserve = byLabel('Reserve pool teratas')
-  const reserveRatio = byLabel('Rasio reserve terhadap FDV (reserve pool teratas dibagi FDV)')
-  const volumeRatio = byLabel('Rasio volume 24 jam terhadap FDV (volume 24 jam dibagi FDV)')
-  const top10 = byLabel('Top-10 holder')
-  const holders = byLabel('Jumlah holder')
+  const reserve = byLabel('Top pool reserve')
+  const reserveRatio = byLabel('Reserve-to-FDV ratio (top pool reserve divided by FDV)')
+  const volumeRatio = byLabel('24h volume-to-FDV ratio (24h volume divided by FDV)')
+  const top10 = byLabel('Top-10 holders')
+  const holders = byLabel('Holder count')
   const reds = memo.flags.filter((f) => f.status === 'red').length
   const yellows = memo.flags.filter((f) => f.status === 'yellow').length
   const cite = (fact?: Fact): string =>
@@ -397,27 +402,27 @@ export function renderTemplateAnalysis(
   const analysisParts: string[] = []
   if (reserve && reserveRatio) {
     analysisParts.push(
-      `Likuiditas pool teratas sebesar ${reserve.value} setara dengan ${reserveRatio.value} dari FDV${cite(reserveRatio)} — pool tidak menyimpan cadangan yang besar relatif terhadap valuasi token.`,
+      `Top pool liquidity of ${reserve.value} equals ${reserveRatio.value} of FDV${cite(reserveRatio)} — the pool does not hold a large reserve relative to the token's valuation.`,
     )
   }
   if (top10 && holders) {
     analysisParts.push(
-      `Konsentrasi holder: top-10 memegang ${top10.value} dari total ${holders.value} holder${cite(top10)} — angka ini harus dibaca bersama label tiap holder, bukan dari persentasenya saja.`,
+      `Holder concentration: the top 10 hold ${top10.value} out of ${holders.value} holders in total${cite(top10)} — this figure must be read together with each holder's label, not from the percentage alone.`,
     )
   }
   if (volumeRatio) {
     analysisParts.push(
-      `Volume 24 jam setara dengan ${volumeRatio.value} dari FDV${cite(volumeRatio)} — perputaran harian relatif terhadap valuasi.`,
+      `24h volume equals ${volumeRatio.value} of FDV${cite(volumeRatio)} — daily turnover relative to valuation.`,
     )
   }
   analysisParts.push(
     reds > 0 || yellows > 0
-      ? `Ditemukan ${reds} bendera merah dan ${yellows} bendera kuning; tiap bendera dihitung dari data di atas, bukan dari CoinGecko.`
-      : 'Tidak ditemukan bendera merah maupun kuning dari data di atas.',
+      ? `Found ${reds} red flag${reds === 1 ? '' : 's'} and ${yellows} yellow flag${yellows === 1 ? '' : 's'}; each flag is computed from the data above, not from CoinGecko.`
+      : 'No red or yellow flags were found in the data above.',
   )
   if (memo.sellWatch?.status === 'ok' && memo.sellWatch.sellingWallets > 0) {
     analysisParts.push(
-      `Sell Watch mendeteksi ${memo.sellWatch.sellingWallets} dompet top-10 menjual${cite(byLabel('Sell Watch'))} — tiap event dilabeli "indikasi penjualan" kecuali terkonfirmasi data trade.`,
+      `Sell Watch detected ${memo.sellWatch.sellingWallets} top-10 wallet${memo.sellWatch.sellingWallets === 1 ? '' : 's'} selling${cite(byLabel('Sell Watch'))} — each event is labelled "indication of selling" unless confirmed by trade data.`,
     )
   }
   return {
@@ -470,7 +475,7 @@ async function callGeminiModel(
     if (!res.ok) {
       // Include Google's own error message (truncated) — a bare status
       // code was not diagnosable on the live deploy (400 on
-      // flash-lite-latest, Fase 9). The message never contains the key.
+      // flash-lite-latest, Phase 9). The message never contains the key.
       let detail = ''
       try {
         const errBody = (await res.json()) as {
@@ -481,7 +486,7 @@ async function callGeminiModel(
         // Non-JSON error body — status alone will have to do.
       }
       throw new LlmError(
-        `Gemini ${model} menjawab ${res.status}${detail ? `: ${detail}` : ''}`,
+        `Gemini ${model} answered ${res.status}${detail ? `: ${detail}` : ''}`,
         'http',
       )
     }
@@ -493,7 +498,7 @@ async function callGeminiModel(
     }
     const text = body.candidates?.[0]?.content?.parts?.[0]?.text
     if (typeof text !== 'string' || text.trim() === '') {
-      throw new LlmError(`Gemini ${model} mengembalikan teks kosong`)
+      throw new LlmError(`Gemini ${model} returned empty text`)
     }
     return text
   } catch (err) {
@@ -505,7 +510,7 @@ async function callGeminiModel(
       )
     }
     throw new LlmError(
-      `Gemini ${model} gagal: ${err instanceof Error ? err.message : 'unknown'}`,
+      `Gemini ${model} failed: ${err instanceof Error ? err.message : 'unknown'}`,
     )
   } finally {
     clearTimeout(timer)
@@ -527,7 +532,7 @@ export function createGeminiClient(
         primaryError = err
         // No fallback after a timeout: it already burned the LLM time
         // budget, and a second call risks the 30 s function limit
-        // (live memo measured 16.7 s with a 15 s timeout, Fase 9).
+        // (live memo measured 16.7 s with a 15 s timeout, Phase 9).
         // The template issues instead, with the reason recorded.
         if (err instanceof LlmError && err.kind === 'timeout') throw err
       }
@@ -579,7 +584,7 @@ export async function synthesizeAnalysis(
       source: 'template',
       model: null,
       removedSentences: 0,
-      fallbackReason: 'GEMINI_API_KEY tidak terkonfigurasi di server.',
+      fallbackReason: 'GEMINI_API_KEY is not configured on the server.',
     }
   }
   try {
@@ -591,8 +596,8 @@ export async function synthesizeAnalysis(
     let narrative = template.narrative
     let agentAnalysis = template.agentAnalysis
     let usedLlm = false
-    if (parsed.ringkasan) {
-      const v = validateAnalysisText(parsed.ringkasan, memo, allowed)
+    if (parsed.summary) {
+      const v = validateAnalysisText(parsed.summary, memo, allowed)
       removed += v.removed
       // All sentences removed → the field is unusable, keep the template.
       if (v.removed === 0 || v.kept.replaceAll(REMOVED_SENTENCE_MARKER, '').trim() !== '') {
@@ -600,8 +605,8 @@ export async function synthesizeAnalysis(
         usedLlm = true
       }
     }
-    if (parsed.analisisAgen) {
-      const v = validateAnalysisText(parsed.analisisAgen, memo, allowed)
+    if (parsed.agentAnalysis) {
+      const v = validateAnalysisText(parsed.agentAnalysis, memo, allowed)
       removed += v.removed
       if (v.removed === 0 || v.kept.replaceAll(REMOVED_SENTENCE_MARKER, '').trim() !== '') {
         agentAnalysis = v.kept
@@ -616,7 +621,7 @@ export async function synthesizeAnalysis(
         model,
         removedSentences: removed,
         fallbackReason:
-          'Semua kalimat LLM dihapus validasi angka — template dipakai.',
+          'All LLM sentences were removed by number validation — template used.',
       }
     }
     return {
@@ -639,7 +644,7 @@ export async function synthesizeAnalysis(
       fallbackReason:
         err instanceof LlmError
           ? err.message.slice(0, 200)
-          : 'Panggilan LLM gagal (error tidak dikenal).',
+          : 'LLM call failed (unknown error).',
     }
   }
 }

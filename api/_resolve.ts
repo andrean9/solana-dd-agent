@@ -157,7 +157,7 @@ export async function resolveToken(
           status: 'not_found',
           query,
           reason:
-            'Alamat ini bukan token Solana atau belum terindeks di CoinGecko. Coba alamat mint lain.',
+            'This address is not a Solana token or is not indexed on CoinGecko yet. Try another mint address.',
           suggestions: [],
         }
       }
@@ -272,8 +272,8 @@ export async function resolveToken(
     status: 'not_found',
     query,
     reason:
-      `Tidak ditemukan token Solana untuk "${query}". ` +
-      'Coba alamat mint Solana-nya langsung, atau periksa ejaan tickernya.',
+      `No Solana token found for "${query}". ` +
+      'Try the Solana mint address directly, or check the ticker spelling.',
     suggestions: candidates.slice(0, 5),
   }
 }

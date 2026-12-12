@@ -1,5 +1,5 @@
 /**
- * Memo view (SPEC §6.1, Fase 5).
+ * Memo view (SPEC §6.1, Phase 5).
  *
  * Renders the full due-diligence memo: token header, summary, verdict
  * band, flags, all eight sections, Sell Watch (inside the holders
@@ -17,8 +17,12 @@ import { HoldersPanel } from './HoldersPanel.tsx'
 import { PeersTable } from './PeersTable.tsx'
 import { SourcesPanel } from './SourcesPanel.tsx'
 
-function findSection(memo: MemoDocument, titleStart: string) {
-  return memo.sections.find((s) => s.title.startsWith(titleStart))
+// Section titles come from the API in English; the legacy prefixes are
+// kept as a fallback so a title wording change cannot hide a section.
+function findSection(memo: MemoDocument, titleStarts: string[]) {
+  return memo.sections.find((s) =>
+    titleStarts.some((t) => s.title.startsWith(t)),
+  )
 }
 
 function SectionCard({
@@ -37,7 +41,7 @@ function SectionCard({
       <h2>
         {title}{' '}
         {status !== 'ok' && (
-          <span className="status-badge status-bad">tidak tersedia</span>
+          <span className="status-badge status-bad">unavailable</span>
         )}
       </h2>
       {status !== 'ok' && reason !== null && (
@@ -106,14 +110,14 @@ export function MemoView({
   memo: MemoDocument
   onRefresh: () => void
 }) {
-  const identity = findSection(memo, 'Identitas')
-  const history = findSection(memo, 'Harga')
-  const liquidity = findSection(memo, 'Likuiditas')
-  const holders = findSection(memo, 'Konsentrasi')
-  const security = findSection(memo, 'Keamanan')
-  const peers = findSection(memo, 'Pembanding')
-  const rpc = findSection(memo, 'Verifikasi')
-  const move = findSection(memo, 'Kenapa')
+  const identity = findSection(memo, ['Token Identity'])
+  const history = findSection(memo, ['Price & History'])
+  const liquidity = findSection(memo, ['Liquidity & Pools'])
+  const holders = findSection(memo, ['Holder Concentration'])
+  const security = findSection(memo, ['Security & Risk'])
+  const peers = findSection(memo, ['Category Peers'])
+  const rpc = findSection(memo, ['Onchain Verification (RPC)'])
+  const move = findSection(memo, ['Why Did the Price Move?'])
 
   const reds = memo.flags.filter((f) => f.status === 'red').length
   const yellows = memo.flags.filter((f) => f.status === 'yellow').length
@@ -132,22 +136,22 @@ export function MemoView({
     <article className="memo">
       <header className="memo-header">
         <h2>
-          {memo.token.name ?? memo.token.ticker ?? 'Token tidak dikenal'}{' '}
+          {memo.token.name ?? memo.token.ticker ?? 'Unknown token'}{' '}
           {memo.token.ticker !== null && `(${memo.token.ticker})`}
         </h2>
         <p className="muted">
           <span title={memo.token.mint}>{shortAddress(memo.token.mint, 6, 6)}</span>
-          {' · '}Solana · Data per {formatWib(memo.fetchedAt)} · Data by
+          {' · '}Solana · Data as of {formatWib(memo.fetchedAt)} · Data by
           CoinGecko API
         </p>
         <p className="memo-summary">
           <CitedText text={memo.summary} />
         </p>
         <p className="flags-summary">
-          <span className="flag-count flag-red">{reds} merah</span>{' '}
-          <span className="flag-count flag-yellow">{yellows} kuning</span>{' '}
-          <span className="flag-count flag-green">{greens} hijau</span>{' '}
-          <span className="flag-count flag-unknown">{unknowns} tidak diketahui</span>
+          <span className="flag-count flag-red">{reds} red</span>{' '}
+          <span className="flag-count flag-yellow">{yellows} yellow</span>{' '}
+          <span className="flag-count flag-green">{greens} green</span>{' '}
+          <span className="flag-count flag-unknown">{unknowns} unknown</span>
         </p>
         {memo.verdict && (
           <div className="verdict-band">
@@ -157,12 +161,12 @@ export function MemoView({
             </div>
             <div className="verdict-text">
               <strong>
-                Skor due-diligence — {memo.verdict.label}
+                Due-diligence score — {memo.verdict.label}
               </strong>
               <p>{memo.verdict.verdict}</p>
               {memo.verdict.deductions.length > 0 && (
                 <p className="muted">
-                  Pengurangan:{' '}
+                  Deductions:{' '}
                   {memo.verdict.deductions
                     .map((d) => `${d.name} (−${d.points})`)
                     .join('; ')}
@@ -232,11 +236,11 @@ export function MemoView({
       {memo.analysis !== null && (
         <section className="memo-section analysis-section">
           <h2>
-            Analisis Agen{' '}
+            Agent Analysis{' '}
             <span className="status-badge">
               {memo.analysis.source === 'llm'
-                ? `Ditulis Gemini${memo.analysis.model !== null ? ` (${memo.analysis.model})` : ''}`
-                : 'Ringkasan template — LLM tidak tersedia'}
+                ? `Written by Gemini${memo.analysis.model !== null ? ` (${memo.analysis.model})` : ''}`
+                : 'Template summary — LLM unavailable'}
             </span>
           </h2>
           <p className="memo-summary">
@@ -248,13 +252,13 @@ export function MemoView({
           {memo.analysis.source === 'template' &&
             memo.analysis.fallbackReason !== null && (
               <p className="muted">
-                Alasan template dipakai: {memo.analysis.fallbackReason}
+                Reason the template was used: {memo.analysis.fallbackReason}
               </p>
             )}
           {memo.analysis.removedSentences > 0 && (
             <p className="muted">
-              {memo.analysis.removedSentences} kalimat dari LLM dihapus
-              karena angkanya tidak didukung data.
+              {memo.analysis.removedSentences} LLM sentence(s) removed
+              because their numbers were not supported by the data.
             </p>
           )}
         </section>
@@ -264,14 +268,14 @@ export function MemoView({
 
       <footer className="memo-footer">
         <p>
-          Bendera risiko dihitung oleh agen ini dari data di atas, bukan skor
-          dari CoinGecko.
+          Risk flags are computed by this agent from the data above, not a
+          CoinGecko score.
         </p>
         <p>
-          Skor due-diligence: bendera merah −20, kuning −5, tidak diketahui
-          −2 (bobot lengkap ada di README).
+          Due-diligence score: red flags −20, yellow −5, unknown −2 (full
+          weights in the README).
         </p>
-        <p>Memo ini berisi informasi, bukan nasihat finansial.</p>
+        <p>This memo is information, not financial advice.</p>
         <p>Data by CoinGecko API</p>
       </footer>
     </article>

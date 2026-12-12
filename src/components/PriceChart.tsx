@@ -7,7 +7,7 @@ import type { MemoDocument } from '../lib/memo-types.ts'
 
 export function PriceChart({ chart }: { chart: MemoDocument['chart'] }) {
   if (!chart || chart.points.length < 2) {
-    return <p className="muted">Grafik harga tidak tersedia.</p>
+    return <p className="muted">Price chart unavailable.</p>
   }
   const pts = chart.points
   const values = pts.map((p) => p[1])
@@ -32,7 +32,7 @@ export function PriceChart({ chart }: { chart: MemoDocument['chart'] }) {
       <svg
         viewBox={`0 0 ${w} ${h}`}
         role="img"
-        aria-label={`${chart.label} — ${pts.length} titik`}
+        aria-label={`${chart.label} — ${pts.length} points`}
         preserveAspectRatio="none"
         className="chart-svg"
       >
@@ -40,7 +40,7 @@ export function PriceChart({ chart }: { chart: MemoDocument['chart'] }) {
         <polyline points={line} fill="none" stroke={color} strokeWidth="2" />
       </svg>
       <figcaption>
-        {chart.label} · {pts.length} titik
+        {chart.label} · {pts.length} points
       </figcaption>
     </figure>
   )

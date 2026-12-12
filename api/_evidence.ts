@@ -1,5 +1,5 @@
 /**
- * Evidence & citations layer (SPEC §1.3.1, Fase 4).
+ * Evidence & citations layer (SPEC §1.3.1, Phase 4).
  *
  * One shared source log for every API call behind a memo: resolution
  * (R1/R2/R3), the fetch pipeline, and the Sell Watch trades call. The log

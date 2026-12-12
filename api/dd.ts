@@ -1,15 +1,15 @@
 /**
- * /api/dd orchestration (SPEC §2.5.1 + §5.3, Fase 3).
+ * /api/dd orchestration (SPEC §2.5.1 + §5.3, Phase 3).
  *
  * Flow: resolve input → fetch bundle (parallel, ≤10 calls/memo) → Sell Watch
  * (diff vs client-supplied previous snapshot; trades fetched only when a
  * previous snapshot exists) → deterministic flags → deterministic memo JSON.
  *
- * Wiring uses the real Fase 1/2 surface: `createSources` (Pro when
+ * Wiring uses the real Phase 1/2 surface: `createSources` (Pro when
  * COINGECKO_API_KEY is set, else Demo for coin-level + GeckoTerminal for
  * onchain), `resolveToken` and `fetchTokenBundle`.
  *
- * Guards (SPEC §5.3 + Fase 1 amendments):
+ * Guards (SPEC §5.3 + Phase 1 amendments):
  *   - Rate limit: 60 requests/minute per IP (fail CLOSED on overflow — 429,
  *     no retry logic on the server side).
  *   - Memo cache: 60 seconds, keyed by mint + snapshot fetch time (if a
@@ -19,9 +19,9 @@
  *     no upstream response bodies, no API keys — only a short message and a
  *     status label.
  *   - The memo is still issued when one endpoint fails: that section is
- *     "tidak tersedia" with its reason, never a fake number.
+ *     "unavailable" with its reason, never a fake number.
  *   - Sell Watch trade confirmation never blocks the memo: if trades cannot
- *     be fetched, events stay "indikasi penjualan" with the reason recorded.
+ *     be fetched, events stay "indication of selling" with the reason recorded.
  */
 /**
  * Minimal Vercel request/response shapes — only what this handler uses.
@@ -66,7 +66,7 @@ export interface DdRequestBody {
   query?: unknown
   previousSnapshot?: unknown
   /**
-   * Lightweight mode (SPEC §2.5.2, Fase 10): watchlist re-checks only
+   * Lightweight mode (SPEC §2.5.2, Phase 10): watchlist re-checks only
    * need the deterministic memo (price, reserve, flags, Sell Watch) —
    * they skip the one Gemini call per memo, so a "check all" over a
    * watchlist does not burn the thin free-tier LLM quota. The memo is
@@ -122,11 +122,11 @@ function publicErrorMessage(err: unknown): string {
     const msg = err.message
     // Never leak upstream bodies, keys or stack traces.
     if (/api key|token|secret|401|403/i.test(msg)) {
-      return 'Terjadi kesalahan saat mengambil data dari penyedia.'
+      return 'Something went wrong while fetching data from the provider.'
     }
     return msg.length > 200 ? `${msg.slice(0, 197)}…` : msg
   }
-  return 'Terjadi kesalahan tak terduga.'
+  return 'An unexpected error occurred.'
 }
 
 function cacheKey(mint: string, prevSnapshotTime: string | null, lightweight: boolean): string {
@@ -139,11 +139,11 @@ function cacheKey(mint: string, prevSnapshotTime: string | null, lightweight: bo
  * `llm` is injectable for tests: `undefined` (default) builds the
  * Gemini client from env (template mode when no key is set); `null`
  * forces template mode; a client object is used as-is.
- * `rpc` is injectable for tests (SPEC §3.3, Fase 11): `undefined`
+ * `rpc` is injectable for tests (SPEC §3.3, Phase 11): `undefined`
  * (default) uses the real public Solana RPC; `null` skips the
  * onchain check (offline fixture tests); a connection object is used
  * as-is. The check runs in parallel with the bundle fetch and never
- * blocks the memo — on failure the RPC section is "tidak tersedia".
+ * blocks the memo — on failure the RPC section is "unavailable".
  */
 export async function handleDd(
   body: DdRequestBody,
@@ -153,7 +153,7 @@ export async function handleDd(
 ): Promise<DdResult> {
   const query = typeof body.query === 'string' ? body.query : ''
 
-  // One evidence log per memo (SPEC §1.3.1, Fase 4): resolution, the fetch
+  // One evidence log per memo (SPEC §1.3.1, Phase 4): resolution, the fetch
   // pipeline and the trades call all record into it, so the Sources panel
   // lists every API call behind the memo in call order.
   const sourceLog = new SourceLog()
@@ -178,7 +178,7 @@ export async function handleDd(
     return {
       ok: false,
       error: 'ambiguous',
-      reason: 'Beberapa token cocok dengan pencarian Anda — pilih salah satu.',
+      reason: 'Several tokens match your search — pick one.',
       picker: resolved.candidates,
     }
   }
@@ -188,7 +188,7 @@ export async function handleDd(
       error: 'not_found',
       reason:
         resolved.reason ??
-        'Token tidak ditemukan. Coba alamat mint Solana yang lengkap.',
+        'Token not found. Try the full Solana mint address.',
     }
   }
 
@@ -206,12 +206,12 @@ export async function handleDd(
     return { ok: true, memo: cached.memo }
   }
 
-  // RPC cross-check (SPEC §3.3, Fase 11): started in parallel with the
+  // RPC cross-check (SPEC §3.3, Phase 11): started in parallel with the
   // CoinGecko bundle fetch — the chain verifies the same mint/freeze
   // authorities CoinGecko reports. `rpc === undefined` (default) uses
   // the real public Solana RPC; `null` skips the check (offline fixture
   // tests); a connection object is used as-is (tests). The check never
-  // blocks the memo: on failure the RPC section is "tidak tersedia".
+  // blocks the memo: on failure the RPC section is "unavailable".
   const rpcEndpoint = `POST ${SOLANA_RPC_URL} (getAccountInfo)`
   const rpcPromise: Promise<RecordCallResult<RpcMintCheck>> =
     rpc === null
@@ -219,7 +219,7 @@ export async function handleDd(
           ok: true as const,
           value: {
             status: 'unavailable' as const,
-            reason: 'Pemeriksaan onchain tidak dijalankan dalam mode ini.',
+            reason: 'Onchain check was not run in this mode.',
             program: null,
             mintAuthority: null,
             freezeAuthority: null,
@@ -287,7 +287,7 @@ export async function handleDd(
       }),
     )
     // Trades unavailable (e.g. no key: Demo/GT have no trades): events stay
-    // "indikasi penjualan". The failed call is still recorded in the
+    // "indication of selling". The failed call is still recorded in the
     // Sources panel, so the panel shows the attempt and its status.
     trades = tradesRes.ok ? tradesRes.value : []
   }
@@ -315,7 +315,7 @@ export async function handleDd(
   const flags = computeFlags(bundle, sellWatch, rpcCheck)
   const memo = renderMemo(bundle, flags, sellWatch, rpcCheck)
 
-  // LLM synthesis (SPEC §5.2, Fase 6): exactly one Gemini call per
+  // LLM synthesis (SPEC §5.2, Phase 6): exactly one Gemini call per
   // memo; template fallback on any failure. Never throws — the memo
   // always issues. The client is built from env here so tests can
   // inject a stub (or null) instead. Lightweight mode (SPEC §2.5.2)
@@ -334,14 +334,14 @@ export async function handleDd(
 /** Vercel serverless handler. */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
-    res.status(405).json({ ok: false, error: 'method_not_allowed', reason: 'Gunakan POST.' })
+    res.status(405).json({ ok: false, error: 'method_not_allowed', reason: 'Use POST.' })
     return
   }
   const ip = clientIp(req)
   if (rateLimited(ip)) {
     res
       .status(429)
-      .json({ ok: false, error: 'rate_limited', reason: 'Terlalu banyak permintaan — coba lagi sebentar lagi.' })
+      .json({ ok: false, error: 'rate_limited', reason: 'Too many requests — try again shortly.' })
     return
   }
   let body: DdRequestBody = {}

@@ -1,20 +1,20 @@
 /**
- * Top Holder Sell Watch (SPEC §2.5.1, Fase 3).
+ * Top Holder Sell Watch (SPEC §2.5.1, Phase 3).
  *
  * Mechanism (v1, on-demand, inside the memo): compare each top-10 wallet's
  * balance in the CURRENT top-holders fetch with the PREVIOUS snapshot (the
  * snapshot the client sent back in the request body). A balance decrease is
- * a sell SIGNAL — never proof. Every event is labelled "indikasi penjualan"
- * unless a matching sell trade confirms it ("terkonfirmasi via trade").
+ * a sell SIGNAL — never proof. Every event is labelled "indication of selling"
+ * unless a matching sell trade confirms it ("confirmed via trades").
  *
- * Thresholds (product rules, approved by the owner before Fase 3):
+ * Thresholds (product rules, approved by the owner before Phase 3):
  *   - BIG sale: decrease >= 25% of the wallet's own balance OR >= 5% of the
  *     top pool reserve (USD).
  *   - COORDINATED: >= 3 top-10 wallets selling in the same window.
  *   - TOTAL BIG: total top-10 decrease >= 10% of total top-10 holdings OR
  *     >= 5% of the pool reserve (USD).
  *
- * TRADE-MATCH DECISION (Fase 3, recorded in SPEC §2.5.1): a sell trade
+ * TRADE-MATCH DECISION (Phase 3, recorded in SPEC §2.5.1): a sell trade
  * confirms an event only when ALL of these hold:
  *   - kind = 'sell', tx_from_address = the holder, from_token_address = mint;
  *   - block_timestamp inside the snapshot window [prev.fetchedAt, curr.fetchedAt];
@@ -39,8 +39,8 @@ export const SELL_TOTAL_RESERVE_PCT = 5
 /** Relative tolerance between summed matching trades and the balance drop. */
 export const TRADE_MATCH_TOLERANCE = 0.1
 
-export type SellSize = 'besar' | 'kecil'
-export type SellLabel = 'indikasi penjualan' | 'terkonfirmasi via trade'
+export type SellSize = 'large' | 'small'
+export type SellLabel = 'indication of selling' | 'confirmed via trades'
 
 export interface SellEvent {
   address: string
@@ -148,7 +148,7 @@ export function matchSellTrade(
 /**
  * Diff the previous snapshot against the current bundle. `trades` are the
  * recent trades for the mint (may be empty when the source cannot provide
- * them — then no event can be confirmed and every label stays "indikasi").
+ * them — then no event can be confirmed and every label stays "indication").
  */
 export function diffSellWatch(
   prev: HolderSnapshot | null,
@@ -164,7 +164,7 @@ export function diffSellWatch(
       status: 'unavailable',
       reason:
         bundle.sections.holders?.reason ??
-        'Data top holder tidak tersedia untuk token ini.',
+        'Top holder data is unavailable for this token.',
       events: [],
       inflows: [],
       sellingWallets: 0,
@@ -181,7 +181,7 @@ export function diffSellWatch(
   if (!prev) {
     return {
       status: 'no_previous',
-      reason: 'Belum ada data pembanding — refresh memo lagi nanti.',
+      reason: 'No comparison data yet — refresh the memo again later.',
       events: [],
       inflows: [],
       sellingWallets: 0,
@@ -246,8 +246,8 @@ export function diffSellWatch(
     const size: SellSize =
       decreasePctOfWallet >= SELL_BIG_WALLET_PCT ||
       (decreasePctOfReserve !== null && decreasePctOfReserve >= SELL_BIG_RESERVE_PCT)
-        ? 'besar'
-        : 'kecil'
+        ? 'large'
+        : 'small'
     const confirmingTxHash = matchSellTrade(
       p.address,
       decrease,
@@ -267,14 +267,14 @@ export function diffSellWatch(
       decreasePctOfReserve,
       size,
       sellLabel:
-        confirmingTxHash !== null ? 'terkonfirmasi via trade' : 'indikasi penjualan',
+        confirmingTxHash !== null ? 'confirmed via trades' : 'indication of selling',
       detectedAt,
       explorerUrl: walletExplorerUrl(p.address),
       leftTop40,
       confirmingTxHash,
       confirmingTxUrl: confirmingTxHash ? txExplorerUrl(confirmingTxHash) : null,
       note: leftTop40
-        ? 'Dompet keluar dari top-40; jumlah penurunan dihitung dari saldo sebelumnya karena saldo saat ini tidak terlihat di top-40.'
+        ? 'Wallet left the top 40; the decrease is computed from the previous balance because the current balance is not visible in the top 40.'
         : null,
     })
     totalDecrease += decrease
@@ -314,7 +314,7 @@ export function diffSellWatch(
     reason:
       events.length > 0
         ? undefined
-        : 'Belum ada penjualan terdeteksi — tidak ada dompet top-10 yang saldonya berkurang sejak snapshot sebelumnya.',
+        : 'No selling detected yet — no top-10 wallet balance has decreased since the previous snapshot.',
     events,
     inflows,
     sellingWallets,

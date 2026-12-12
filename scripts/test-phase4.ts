@@ -1,5 +1,5 @@
 /**
- * Fase 4 verification: evidence & citations (SPEC §1.3.1).
+ * Phase 4 verification: evidence & citations (SPEC §1.3.1).
  *
  * Usage:
  *   npm run test:phase4            # fixture mode (deterministic, offline)
@@ -21,7 +21,7 @@
  *   [5] Derived provenance — OHLCV high/low, pool age, and Sell Watch
  *       decrease percentages each have a formula + value + valid sources.
  *   [6] H1 failure simulation — one endpoint failing never kills the memo;
- *       the section says "tidak tersedia" with a reason, and no citation
+ *       the section says "unavailable" with a reason, and no citation
  *       points at data that does not exist.
  *   [7] Live mode — the same guarantees against the real public APIs.
  *
@@ -214,9 +214,9 @@ function citationsResolve(memo: MemoDocument): { ok: boolean; missing: string[] 
 // the flag-count line in section 5, and the flag-count sentences in the
 // summary. Everything else with a digit must carry a citation.
 const NUMBER_LINE_EXCEPTIONS: RegExp[] = [
-  /^Bendera merah: \d+, kuning: \d+, tidak diketahui: \d+$/,
-  /Ditemukan \d+ bendera (merah|kuning)/,
-  /\d+ hal tidak diketahui/,
+  /^Red flags: \d+, yellow: \d+, unknown: \d+$/,
+  /Found \d+ (red|yellow) flags?\b/,
+  /\d+ unknown items?\b/,
 ]
 
 function linesWithUncitedNumbers(text: string): string[] {
@@ -383,12 +383,12 @@ async function main() {
   // --- [5] Derived provenance -------------------------------------------------
   console.log('\n[5] Derived provenance')
   const derivedLabels = memo.derived.map((d) => d.label)
-  check('24h high has a derived entry', derivedLabels.includes('Harga tertinggi 24 jam'))
-  check('24h low has a derived entry', derivedLabels.includes('Harga terendah 24 jam'))
-  const highDer = memo.derived.find((d) => d.label === 'Harga tertinggi 24 jam')
+  check('24h high has a derived entry', derivedLabels.includes('24h high'))
+  check('24h low has a derived entry', derivedLabels.includes('24h low'))
+  const highDer = memo.derived.find((d) => d.label === '24h high')
   check(
     '24h high formula names the OHLCV candle',
-    highDer !== undefined && highDer.formula.includes('candle harian terakhir'),
+    highDer !== undefined && highDer.formula.includes('last daily candle'),
   )
   check(
     '24h high cites the OHLCV source',
@@ -412,16 +412,16 @@ async function main() {
     computeFlags(youngBundle, null),
     null,
   )
-  const poolAgeDer = youngMemo.derived.find((d) => d.label === 'Umur pool')
+  const poolAgeDer = youngMemo.derived.find((d) => d.label === 'Pool age')
   check('pool age has a derived entry when the flag fires', poolAgeDer !== undefined)
   check(
     'pool age formula is now minus pool_created_at',
     poolAgeDer !== undefined && poolAgeDer.formula.includes('pool_created_at'),
   )
   const poolAgeFlagLine = youngMemo.sections
-    .find((s) => s.title === 'Keamanan & Risiko')
+    .find((s) => s.title === 'Security & Risk')
     ?.body.split('\n')
-    .find((l) => l.includes('Pool masih sangat baru'))
+    .find((l) => l.includes('Pool is still very new'))
   check(
     'pool age flag line cites its derived entry',
     poolAgeFlagLine !== undefined &&
@@ -444,7 +444,7 @@ async function main() {
   const eventDer = bigMemo.derived.find((d) => d.id === eventDerIds[0])
   check(
     'sell decrease formula names the wallet-percentage computation',
-    eventDer !== undefined && eventDer.formula.includes('saldo sebelum'),
+    eventDer !== undefined && eventDer.formula.includes('balance before'),
   )
   check(
     'sell event derived entry cites the holders source',
@@ -466,7 +466,7 @@ async function main() {
   check('memo still issues when H1 fails', ddNoHolders.ok === true)
   if (ddNoHolders.ok) {
     const m2 = ddNoHolders.memo
-    const holdersSection = m2.sections.find((s) => s.title === 'Konsentrasi Holder')
+    const holdersSection = m2.sections.find((s) => s.title === 'Holder Concentration')
     check(
       'holders section is unavailable with a reason',
       holdersSection?.status === 'unavailable' &&
@@ -485,8 +485,8 @@ async function main() {
       holdersSection !== undefined && !/\[[SD]\d+\]/.test(holdersSection.body),
     )
     check(
-      'unavailable holders section says tidak tersedia',
-      holdersSection?.body.includes('tidak tersedia') === true,
+      'unavailable holders section says the data is unavailable',
+      holdersSection?.body.includes('is unavailable') === true,
     )
     const res2 = citationsResolve(m2)
     check('citations still resolve with H1 down', res2.ok, `missing=${res2.missing.join(',')}`)

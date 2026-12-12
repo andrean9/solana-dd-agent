@@ -1,5 +1,5 @@
 /**
- * Token input + candidate picker (SPEC §2.1, Fase 5).
+ * Token input + candidate picker (SPEC §2.1, Phase 5).
  *
  * Accepts a ticker or a Solana mint address. Quick examples include the
  * one-click unlisted-token demo (bob — SPEC §6.2). When the ticker is
@@ -14,7 +14,7 @@ const EXAMPLES = [
   { label: 'JUP', value: 'JUP' },
   { label: 'BONK', value: 'BONK' },
   { label: 'RAY', value: 'RAY' },
-  { label: 'bob — contoh token belum terdaftar', value: EXAMPLE_MINT_BOB },
+  { label: 'bob — unlisted token example', value: EXAMPLE_MINT_BOB },
 ]
 
 export function TokenInput({
@@ -38,16 +38,16 @@ export function TokenInput({
         <input
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          placeholder="Ticker atau alamat mint Solana (mis. JUP)"
-          aria-label="Ticker atau alamat mint Solana"
+          placeholder="Ticker or Solana mint address (e.g. JUP)"
+          aria-label="Ticker or Solana mint address"
           disabled={loading}
         />
         <button type="submit" disabled={loading || value.trim() === ''}>
-          {loading ? 'Menganalisis…' : 'Analisis'}
+          {loading ? 'Analyzing…' : 'Analyze'}
         </button>
       </form>
       <p className="examples">
-        Contoh cepat:{' '}
+        Quick examples:{' '}
         {EXAMPLES.map((ex, i) => (
           <span key={ex.value}>
             {i > 0 && ' · '}
@@ -78,11 +78,10 @@ export function CandidatePicker({
   onCancel: () => void
 }) {
   return (
-    <div className="picker" role="dialog" aria-label="Pilih token">
-      <h2>Beberapa token cocok dengan "{query}"</h2>
+    <div className="picker" role="dialog" aria-label="Choose a token">
+      <h2>Several tokens match "{query}"</h2>
       <p className="muted">
-        Pilih salah satu — agen tidak pernah menebak sendiri bila ticker
-        ambigu.
+        Pick one — the agent never guesses when a ticker is ambiguous.
       </p>
       <ul className="picker-list">
         {candidates.map((c) => (
@@ -96,7 +95,7 @@ export function CandidatePicker({
                 {c.name} ({c.symbol})
               </strong>
               {c.marketCapRank !== null && (
-                <span className="muted small"> · peringkat #{c.marketCapRank}</span>
+                <span className="muted small"> · rank #{c.marketCapRank}</span>
               )}
               <br />
               <span className="muted small">{c.mint}</span>
@@ -105,7 +104,7 @@ export function CandidatePicker({
         ))}
       </ul>
       <button type="button" className="link-button" onClick={onCancel}>
-        Batal
+        Cancel
       </button>
     </div>
   )

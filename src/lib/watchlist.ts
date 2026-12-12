@@ -1,11 +1,11 @@
 /**
- * Watchlist — pemantauan token otonom (SPEC §2.5.2, Fase 10).
+ * Watchlist — autonomous token monitoring (SPEC §2.5.2, Phase 10).
  *
  * The autonomy gap the rank-1 comparison found: the product was purely
  * on-demand — a memo only existed when the user asked for it, and Sell
  * Watch only diffed when the user refreshed. The watchlist closes that
  * gap on the client: the user saves tokens to watch, the app re-checks
- * them (on open, and on "Periksa ulang semua"), and every change worth
+ * them (on open, and on "Re-check all"), and every change worth
  * acting on lands in an alert history.
  *
  * HONEST SCOPE (SPEC §2.5.2): this is client-side autonomy. Checks run
@@ -25,7 +25,7 @@
  *                                 check (guards the on-open check)
  *
  * The Sell Watch snapshot itself is NOT stored here — it already lives
- * under `dd-snapshot-<mint>` (SPEC §2.5.1, Fase 3) and is sent back as
+ * under `dd-snapshot-<mint>` (SPEC §2.5.1, Phase 3) and is sent back as
  * `previousSnapshot` on every re-check, so sell events come from the
  * memo's own Sell Watch diff, not from a second implementation.
  */
@@ -173,15 +173,15 @@ export function addWatchedToken(
   name: string | null,
 ): AddTokenResult {
   if (!isValidMint(mint)) {
-    return { ok: false, reason: 'Alamat mint Solana tidak valid.' }
+    return { ok: false, reason: 'Invalid Solana mint address.' }
   }
   if (tokens.some((t) => t.mint === mint)) {
-    return { ok: false, reason: 'Token ini sudah ada di Watchlist.' }
+    return { ok: false, reason: 'This token is already on the Watchlist.' }
   }
   if (tokens.length >= MAX_WATCHED_TOKENS) {
     return {
       ok: false,
-      reason: `Watchlist penuh — maksimal ${MAX_WATCHED_TOKENS} token.`,
+      reason: `Watchlist is full — maximum ${MAX_WATCHED_TOKENS} tokens.`,
     }
   }
   const next = [
@@ -264,8 +264,8 @@ export function parseWatchAlertEntry(entry: unknown): WatchAlert | null {
 
 /**
  * The scheduled alerts file (`public/watch-alerts.json`, written by the
- * hourly GitHub Action in Fase 12, SPEC §2.5.2). The app fetches it on
- * load and shows it as "Peringatan terjadwal server", distinct from the
+ * hourly GitHub Action in Phase 12, SPEC §2.5.2). The app fetches it on
+ * load and shows it as "Scheduled server alerts", distinct from the
  * client-side alert history above.
  */
 export interface ScheduledAlertsFile {
@@ -381,7 +381,7 @@ function pctChange(from: number, to: number): number | null {
 
 function formatSignedPct(v: number): string {
   const sign = v >= 0 ? '+' : ''
-  return `${sign}${v.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
+  return `${sign}${v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
 }
 
 let alertCounter = 0
@@ -409,8 +409,8 @@ function newAlert(
 /**
  * Derive alerts from one re-check. Rules (product rules, SPEC §2.5.2):
  *   - Sell Watch events in the memo → one 'sell' alert per check (the
- *     memo's own diff vs the stored snapshot; labels stay "indikasi
- *     penjualan" unless trade-confirmed, exactly as in the memo).
+ *     memo's own diff vs the stored snapshot; labels stay "sell
+ *     indication" unless trade-confirmed, exactly as in the memo).
  *   - Price move since the last check ≥ 5% either way → 'price' alert.
  *   - Pool reserve move since the last check ≥ 10% either way → alert.
  *   - Red-flag count increased since the last check → 'flags' alert.
@@ -426,23 +426,26 @@ export function deriveAlerts(
   const label = memo.token.ticker ?? memo.token.mint.slice(0, 8)
 
   if (memo.sellWatch !== null && memo.sellWatch.status === 'ok' && memo.sellWatch.events.length > 0) {
-    const big = memo.sellWatch.events.filter((e) => e.size === 'besar').length
+    const big = memo.sellWatch.events.filter(
+      (e) => e.size === 'large',
+    ).length
     const coordinated = memo.sellWatch.coordinated || memo.sellWatch.totalBig
     const confirmed = memo.sellWatch.events.filter(
-      (e) => e.sellLabel === 'terkonfirmasi via trade',
+      (e) =>
+        e.sellLabel === 'confirmed via trades',
     ).length
     alerts.push(
       newAlert(
         memo,
         'sell',
         coordinated ? 'red' : 'yellow',
-        `${label}: ${memo.sellWatch.sellingWallets} dompet top-10 terdeteksi menjual` +
-          (big > 0 ? ` (${big} besar)` : '') +
-          (confirmed > 0 ? `, ${confirmed} terkonfirmasi via trade` : ''),
+        `${label}: ${memo.sellWatch.sellingWallets} top-10 wallet(s) detected selling` +
+          (big > 0 ? ` (${big} large)` : '') +
+          (confirmed > 0 ? `, ${confirmed} confirmed via trades` : ''),
         memo.sellWatch.events
           .map(
             (e) =>
-              `${e.address.slice(0, 8)}…: -${e.decreasePctOfWallet.toLocaleString('id-ID', { maximumFractionDigits: 2 })}% saldo (${e.sellLabel})`,
+              `${e.address.slice(0, 8)}…: -${e.decreasePctOfWallet.toLocaleString('en-US', { maximumFractionDigits: 2 })}% balance (${e.sellLabel})`,
           )
           .join('; '),
       ),
@@ -458,8 +461,8 @@ export function deriveAlerts(
             memo,
             'price',
             'yellow',
-            `${label}: harga bergerak ${formatSignedPct(change)} sejak pemeriksaan terakhir`,
-            `Harga sebelumnya $${prev.priceUsd.toLocaleString('id-ID', { maximumFractionDigits: 6 })} → sekarang $${memo.watch.priceUsd.toLocaleString('id-ID', { maximumFractionDigits: 6 })}.`,
+            `${label}: price moved ${formatSignedPct(change)} since the last check`,
+            `Previous price $${prev.priceUsd.toLocaleString('en-US', { maximumFractionDigits: 6 })} → now $${memo.watch.priceUsd.toLocaleString('en-US', { maximumFractionDigits: 6 })}.`,
           ),
         )
       }
@@ -472,10 +475,10 @@ export function deriveAlerts(
             memo,
             'reserve',
             change < 0 ? 'red' : 'yellow',
-            `${label}: pool reserve ${change < 0 ? 'berkurang' : 'bertambah'} ${formatSignedPct(change)} sejak pemeriksaan terakhir`,
+            `${label}: reserve pool ${change < 0 ? 'decreased' : 'increased'} ${formatSignedPct(change)} since the last check`,
             change < 0
-              ? 'Reserve berkurang bisa berarti likuiditas ditarik — cek bagian Likuiditas di memo.'
-              : 'Reserve bertambah — likuiditas masuk ke pool teratas.',
+              ? 'A shrinking reserve can mean liquidity was pulled — check the Liquidity section of the memo.'
+              : 'Reserve increased — liquidity entered the top pool.',
           ),
         )
       }
@@ -486,8 +489,8 @@ export function deriveAlerts(
           memo,
           'flags',
           'red',
-          `${label}: bendera merah bertambah dari ${prev.redFlags} menjadi ${memo.watch.redFlags}`,
-          'Buka memo untuk melihat bendera yang baru muncul.',
+          `${label}: red flags increased from ${prev.redFlags} to ${memo.watch.redFlags}`,
+          'Open the memo to see the new flags.',
         ),
       )
     }

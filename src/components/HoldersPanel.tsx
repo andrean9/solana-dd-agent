@@ -1,10 +1,10 @@
 /**
- * Holders + Sell Watch panel (SPEC §2.5, §2.5.1, Fase 5).
+ * Holders + Sell Watch panel (SPEC §2.5, §2.5.1, Phase 5).
  *
  * Structured top-holders table (address, label, %, value) with an expand
  * toggle to all 40, plus the Sell Watch block: events are labelled
- * "indikasi penjualan" unless a matching sell trade confirmed them
- * ("terkonfirmasi via trade"). The honesty note is always shown — a
+ * "sell indication" unless a matching sell trade confirmed them
+ * ("confirmed via trades"). The honesty note is always shown — a
  * balance decrease is never presented as certain proof of a sale.
  */
 import { useState } from 'react'
@@ -29,7 +29,7 @@ function HolderRow({ h }: { h: Holders['holders'][number] }) {
           {shortAddress(h.address)}
         </a>
       </td>
-      <td>{h.label ?? 'tanpa label'}</td>
+      <td>{h.label ?? 'unlabeled'}</td>
       <td>{formatPct(h.percentage)}</td>
       <td>{formatUsd(h.valueUsd)}</td>
     </tr>
@@ -40,10 +40,11 @@ function SellWatchBlock({ sw }: { sw: SellWatch }) {
   if (sw.status === 'no_previous') {
     return (
       <div className="sellwatch">
-        <h3>Pemantauan Penjualan Top Holder (Sell Watch)</h3>
+        <h3>Top Holder Sell Watch</h3>
         <p className="muted">
-          Belum ada data pembanding — refresh memo lagi nanti. Snapshot top
-          holder sudah disimpan di browser ini untuk perbandingan berikutnya.
+          No comparison data yet — refresh the memo again later. The
+          top-holder snapshot has been saved in this browser for the next
+          comparison.
         </p>
       </div>
     )
@@ -51,9 +52,9 @@ function SellWatchBlock({ sw }: { sw: SellWatch }) {
   if (sw.status === 'unavailable') {
     return (
       <div className="sellwatch">
-        <h3>Pemantauan Penjualan Top Holder (Sell Watch)</h3>
+        <h3>Top Holder Sell Watch</h3>
         <p className="muted">
-          Data top holder tidak tersedia — penjualan tidak dapat dipantau
+          Top-holder data unavailable — selling cannot be monitored
           {sw.reason ? ` (${sw.reason})` : '.'}
         </p>
       </div>
@@ -62,14 +63,15 @@ function SellWatchBlock({ sw }: { sw: SellWatch }) {
   if (sw.status === 'no_change') {
     return (
       <div className="sellwatch">
-        <h3>Pemantauan Penjualan Top Holder (Sell Watch)</h3>
+        <h3>Top Holder Sell Watch</h3>
         <p>
-          Belum ada penjualan terdeteksi — tidak ada dompet top-10 yang
-          saldonya berkurang sejak snapshot sebelumnya.
+          No selling detected yet — no top-10 wallet balance has
+          decreased since the previous snapshot.
         </p>
         {sw.inflows.length > 0 && (
           <p className="muted small">
-            Saldo naik / dompet baru masuk top-10: {sw.inflows.length} dompet.
+            Balance up / new wallets in the top 10: {sw.inflows.length}{' '}
+            wallet(s).
           </p>
         )}
       </div>
@@ -77,20 +79,20 @@ function SellWatchBlock({ sw }: { sw: SellWatch }) {
   }
   return (
     <div className="sellwatch">
-      <h3>Pemantauan Penjualan Top Holder (Sell Watch)</h3>
+      <h3>Top Holder Sell Watch</h3>
       <p>
-        <strong>{sw.sellingWallets} dompet top-10</strong> terdeteksi
-        menjual sejak snapshot sebelumnya
+        <strong>{sw.sellingWallets} top-10 wallet(s)</strong> detected
+        selling since the previous snapshot
         {sw.coordinated && (
           <>
             {' '}
-            · <span className="flag-red">Penjualan terkoordinasi</span>
+            · <span className="flag-red">Coordinated selling</span>
           </>
         )}
         {sw.totalBig && (
           <>
             {' '}
-            · <span className="flag-red">Total penurunan besar</span>
+            · <span className="flag-red">Large total decrease</span>
           </>
         )}
       </p>
@@ -106,18 +108,22 @@ function SellWatchBlock({ sw }: { sw: SellWatch }) {
               >
                 {shortAddress(e.address)}
               </a>
-              {e.label ? ` (${e.label})` : ' (tanpa label)'} ·{' '}
-              <span className={e.size === 'besar' ? 'flag-red' : ''}>
-                penjualan {e.size}
+              {e.label ? ` (${e.label})` : ' (unlabeled)'} ·{' '}
+              <span
+                className={
+                  e.size === 'large' ? 'flag-red' : ''
+                }
+              >
+                {e.size === 'large' ? 'large sale' : 'small sale'}
               </span>{' '}
               ·{' '}
               <span className="sell-label">{e.sellLabel}</span>
             </p>
             <p className="muted small">
-              Berkurang {formatPct(e.decreasePctOfWallet)} dari saldo dompet
+              Down {formatPct(e.decreasePctOfWallet)} of the wallet balance
               {e.decreasePctOfReserve !== null &&
-                ` · ${formatPct(e.decreasePctOfReserve)} dari pool reserve`}
-              {' · '}Terdeteksi {formatWib(e.detectedAt)}
+                ` · ${formatPct(e.decreasePctOfReserve)} of the reserve pool`}
+              {' · '}Detected {formatWib(e.detectedAt)}
               {e.derivedId !== null && (
                 <>
                   {' '}
@@ -125,7 +131,7 @@ function SellWatchBlock({ sw }: { sw: SellWatch }) {
                     type="button"
                     className="cite"
                     onClick={() => highlightSource(e.derivedId as string)}
-                    title={`Lihat provenance ${e.derivedId}`}
+                    title={`View provenance ${e.derivedId}`}
                   >
                     [{e.derivedId}]
                   </button>
@@ -134,9 +140,9 @@ function SellWatchBlock({ sw }: { sw: SellWatch }) {
             </p>
             {e.confirmingTxUrl !== null && (
               <p className="muted small">
-                Terkonfirmasi via trade:{' '}
+                Confirmed via trade:{' '}
                 <a href={e.confirmingTxUrl} target="_blank" rel="noreferrer">
-                  lihat transaksi
+                  view transaction
                 </a>
               </p>
             )}
@@ -145,10 +151,10 @@ function SellWatchBlock({ sw }: { sw: SellWatch }) {
         ))}
       </ul>
       <p className="muted small">
-        Penurunan saldo adalah <strong>indikasi penjualan</strong>, bukan
-        kepastian — bisa juga transfer antar-dompet sendiri, migrasi wallet,
-        atau pemindahan ke custody/exchange. Hanya trade yang cocok yang
-        menaikkan label menjadi "terkonfirmasi via trade".
+        A balance decrease is a <strong>sell indication</strong>, not
+        proof — it could also be a transfer between one's own wallets, a
+        wallet migration, or a move to custody/an exchange. Only a matching
+        trade upgrades the label to "confirmed via trades".
       </p>
     </div>
   )
@@ -168,8 +174,8 @@ export function HoldersPanel({
     return (
       <div>
         <p className="muted">
-          Data top holder tidak tersedia — konsentrasi holder tidak dapat
-          dinilai.
+          Top-holder data unavailable — holder concentration cannot be
+          assessed.
         </p>
         {sellWatch !== null && <SellWatchBlock sw={sellWatch} />}
       </div>
@@ -180,7 +186,7 @@ export function HoldersPanel({
     <div>
       {distributionText !== null && <p>{distributionText}</p>}
       <p className="muted small">
-        Data holder diperbarui:{' '}
+        Holder data updated:{' '}
         {formatWib(holders.lastUpdatedAt)}
       </p>
       <div className="table-wrap">
@@ -188,10 +194,10 @@ export function HoldersPanel({
           <thead>
             <tr>
               <th>#</th>
-              <th>Dompet</th>
+              <th>Wallet</th>
               <th>Label</th>
-              <th>% Suplai</th>
-              <th>Nilai (USD)</th>
+              <th>% of supply</th>
+              <th>Value (USD)</th>
             </tr>
           </thead>
           <tbody>
@@ -208,8 +214,8 @@ export function HoldersPanel({
           onClick={() => setExpanded(!expanded)}
         >
           {expanded
-            ? 'Tampilkan 10 teratas saja'
-            : `Lihat semua ${holders.holders.length} holder`}
+            ? 'Show top 10 only'
+            : `View all ${holders.holders.length} holders`}
         </button>
       )}
       {sellWatch !== null && <SellWatchBlock sw={sellWatch} />}

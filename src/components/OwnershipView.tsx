@@ -1,11 +1,11 @@
 /**
  * Ownership view — presentational rendering of an OwnershipSummary
- * (SPEC §2.7 W1/W2, Fase 7). No fetching here: the parent WalletPanel
+ * (SPEC §2.7 W1/W2, Phase 7). No fetching here: the parent WalletPanel
  * owns the request state, this component only renders the summary.
  *
  * Honesty rules, enforced by the rendering (not just the backend):
- * - `valueUsd: null` renders "tidak dapat dinilai", never $0.
- * - Percentage is labelled "dari total nilai wallet Solana".
+ * - `valueUsd: null` renders "cannot be assessed", never $0.
+ * - Percentage is labelled "of the total Solana wallet value".
  * - PnL renders ONLY from W2 (`pnl.status === 'available'`). The 24h
  *   price change is shown next to the price and is never labelled PnL;
  *   when PnL is unavailable the panel says so with the reason instead of
@@ -15,12 +15,12 @@ import type { OwnershipSummary } from '../../api/wallet.ts'
 import { formatPct, formatUsd, formatWib, shortAddress } from '../lib/format.ts'
 
 function formatAmount(v: number | null | undefined): string {
-  if (v === null || v === undefined) return 'tidak tersedia'
-  return v.toLocaleString('id-ID', { maximumFractionDigits: 6 })
+  if (v === null || v === undefined) return 'unavailable'
+  return v.toLocaleString('en-US', { maximumFractionDigits: 6 })
 }
 
 function formatSignedUsd(v: number | null | undefined): string {
-  if (v === null || v === undefined) return 'tidak tersedia'
+  if (v === null || v === undefined) return 'unavailable'
   const sign = v > 0 ? '+' : ''
   return `${sign}${formatUsd(v)}`
 }
@@ -28,26 +28,26 @@ function formatSignedUsd(v: number | null | undefined): string {
 function PnlAvailable({ pnl }: { pnl: Extract<OwnershipSummary['pnl'], { status: 'available' }> }) {
   return (
     <div>
-      <h3>PnL — menurut CoinGecko</h3>
+      <h3>PnL — per CoinGecko</h3>
       <p>
-        Realized (sepanjang waktu):{' '}
+        Realized (all time):{' '}
         <strong>{formatSignedUsd(pnl.realizedUsd)}</strong>
-        {' '}· Unrealized (sepanjang waktu):{' '}
+        {' '}· Unrealized (all time):{' '}
         <strong>{formatSignedUsd(pnl.unrealizedUsd)}</strong>
       </p>
       {pnl.averageBuyPriceUsd !== null && pnl.averageBuyPriceUsd !== undefined && (
         <p className="muted small">
-          Harga beli rata-rata: {formatUsd(pnl.averageBuyPriceUsd)}
+          Average buy price: {formatUsd(pnl.averageBuyPriceUsd)}
         </p>
       )}
       {pnl.totalBuyCount !== null && pnl.totalSellCount !== null && (
         <p className="muted small">
-          {pnl.totalBuyCount} pembelian · {pnl.totalSellCount} penjualan tercatat
+          {pnl.totalBuyCount} buys · {pnl.totalSellCount} sells recorded
         </p>
       )}
       <p className="muted small">
-        PnL dihitung CoinGecko dari riwayat trade wallet ini. Token yang
-        masuk lewat transfer (bukan trade) tidak tercatat di PnL.
+        CoinGecko computes PnL from this wallet's trade history. Tokens
+        received via transfer (not a trade) are not recorded in PnL.
       </p>
     </div>
   )
@@ -56,13 +56,13 @@ function PnlAvailable({ pnl }: { pnl: Extract<OwnershipSummary['pnl'], { status:
 function PnlUnavailable({ pnl }: { pnl: Extract<OwnershipSummary['pnl'], { status: 'unavailable' }> }) {
   return (
     <div>
-      <h3>PnL — menurut CoinGecko</h3>
+      <h3>PnL — per CoinGecko</h3>
       <p className="muted">
-        PnL tidak dapat dihitung: {pnl.reason ?? 'data PnL tidak tersedia.'}
+        PnL cannot be computed: {pnl.reason ?? 'PnL data unavailable.'}
       </p>
       <p className="muted small">
-        Perubahan harga 24 jam di atas bukan PnL — PnL butuh harga beli,
-        dan Coingecko hanya menghitungnya dari riwayat trade wallet.
+        The 24h price change above is not PnL — PnL needs a buy price,
+        and CoinGecko only computes it from the wallet's trade history.
       </p>
     </div>
   )
@@ -73,9 +73,9 @@ export function OwnershipView({ summary }: { summary: OwnershipSummary }) {
     return (
       <div>
         <p className="muted">
-          Kepemilikan tidak dapat ditampilkan: {summary.reason ?? 'data wallet tidak tersedia.'}
+          Ownership cannot be shown: {summary.reason ?? 'wallet data unavailable.'}
         </p>
-        <p className="muted small">Data per {formatWib(summary.fetchedAt)}</p>
+        <p className="muted small">Data as of {formatWib(summary.fetchedAt)}</p>
       </div>
     )
   }
@@ -83,17 +83,17 @@ export function OwnershipView({ summary }: { summary: OwnershipSummary }) {
   if (summary.status === 'not_held') {
     return (
       <div>
-        <p>Token ini tidak ada di wallet yang terhubung.</p>
+        <p>This token is not in the connected wallet.</p>
         {summary.totalValueUsdSolana !== null && (
           <p className="muted small">
-            Total nilai wallet Solana: {formatUsd(summary.totalValueUsdSolana)}
+            Total Solana wallet value: {formatUsd(summary.totalValueUsdSolana)}
             {summary.totalHoldings !== null ? ` · ${summary.totalHoldings} token` : ''}
           </p>
         )}
         {/* A wallet can have trade history (realized PnL) for a token it
             no longer holds — show it when W2 has the entry. */}
         {summary.pnl.status === 'available' && <PnlAvailable pnl={summary.pnl} />}
-        <p className="muted small">Data per {formatWib(summary.fetchedAt)} · Data by CoinGecko API</p>
+        <p className="muted small">Data as of {formatWib(summary.fetchedAt)} · Data by CoinGecko API</p>
       </div>
     )
   }
@@ -102,33 +102,33 @@ export function OwnershipView({ summary }: { summary: OwnershipSummary }) {
   return (
     <div>
       <p>
-        Anda memegang <strong>{formatAmount(h?.balance)} {h?.symbol ?? ''}</strong>
+        You hold <strong>{formatAmount(h?.balance)} {h?.symbol ?? ''}</strong>
         {h?.name ? ` (${h.name})` : ''}
       </p>
       <p>
-        Nilai saat ini:{' '}
+        Current value:{' '}
         <strong>
           {h?.valueUsd === null || h?.valueUsd === undefined
-            ? 'tidak dapat dinilai'
+            ? 'cannot be assessed'
             : formatUsd(h.valueUsd)}
         </strong>
         {h?.priceUsd !== null && h?.priceUsd !== undefined && (
           <>
-            {' '}· harga {formatUsd(h.priceUsd)}
+            {' '}· price {formatUsd(h.priceUsd)}
             {h?.change24hPct !== null && h?.change24hPct !== undefined && (
-              <> ({formatPct(h.change24hPct)} / 24 jam)</>
+              <> ({formatPct(h.change24hPct)} / 24h)</>
             )}
           </>
         )}
       </p>
       {summary.percentageOfSolanaWallet !== null && (
         <p>
-          {formatPct(summary.percentageOfSolanaWallet)} dari total nilai wallet Solana
+          {formatPct(summary.percentageOfSolanaWallet)} of the total Solana wallet value
         </p>
       )}
       {summary.totalValueUsdSolana !== null && (
         <p className="muted small">
-          Total nilai wallet Solana: {formatUsd(summary.totalValueUsdSolana)}
+          Total Solana wallet value: {formatUsd(summary.totalValueUsdSolana)}
           {summary.totalHoldings !== null ? ` · ${summary.totalHoldings} token` : ''}
         </p>
       )}
@@ -140,7 +140,7 @@ export function OwnershipView({ summary }: { summary: OwnershipSummary }) {
       )}
 
       <p className="muted small">
-        Wallet {shortAddress(summary.walletAddress)} · Data per {formatWib(summary.fetchedAt)} · Data by CoinGecko API
+        Wallet {shortAddress(summary.walletAddress)} · Data as of {formatWib(summary.fetchedAt)} · Data by CoinGecko API
       </p>
     </div>
   )

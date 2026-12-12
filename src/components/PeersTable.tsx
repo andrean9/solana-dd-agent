@@ -1,5 +1,5 @@
 /**
- * Category peers table (SPEC §2.6, Fase 5).
+ * Category peers table (SPEC §2.6, Phase 5).
  *
  * Structured table from the memo's `peers` field. When the token is not
  * listed, the section is unavailable and the reason is shown instead —
@@ -24,7 +24,7 @@ export function PeersTable({
   if (peers.length === 0) {
     return (
       <p className="muted">
-        Pembanding se-kategori tidak tersedia
+        Category peers unavailable
         {reason ? ` — ${reason}` : '.'}
       </p>
     )
@@ -32,7 +32,7 @@ export function PeersTable({
   return (
     <div>
       <p className="muted small">
-        Kategori: <strong>{peerCategory ?? 'tidak tersedia'}</strong> · Data
+        Category: <strong>{peerCategory ?? 'unavailable'}</strong> · Data
         by CoinGecko API
       </p>
       <div className="table-wrap">
@@ -40,9 +40,9 @@ export function PeersTable({
           <thead>
             <tr>
               <th>Token</th>
-              <th>Harga</th>
-              <th>Kapitalisasi Pasar</th>
-              <th>24 jam</th>
+              <th>Price</th>
+              <th>Market cap</th>
+              <th>24h</th>
             </tr>
           </thead>
           <tbody>
@@ -53,14 +53,14 @@ export function PeersTable({
                 </td>
                 <td>
                   {p.currentPriceUsd !== null
-                    ? `$${p.currentPriceUsd.toLocaleString('id-ID', { maximumFractionDigits: 6 })}`
-                    : 'tidak tersedia'}
+                    ? `$${p.currentPriceUsd.toLocaleString('en-US', { maximumFractionDigits: 6 })}`
+                    : 'unavailable'}
                 </td>
                 <td>{formatUsd(p.marketCapUsd)}</td>
                 <td>
                   {p.change24hPct !== null
-                    ? `${p.change24hPct >= 0 ? '+' : ''}${p.change24hPct.toLocaleString('id-ID', { maximumFractionDigits: 2 })}%`
-                    : 'tidak tersedia'}
+                    ? `${p.change24hPct >= 0 ? '+' : ''}${p.change24hPct.toLocaleString('en-US', { maximumFractionDigits: 2 })}%`
+                    : 'unavailable'}
                 </td>
               </tr>
             ))}
@@ -69,12 +69,12 @@ export function PeersTable({
       </div>
       {marketsSourceId !== null && (
         <p className="muted small">
-          Sumber:{' '}
+          Source:{' '}
           <button
             type="button"
             className="cite"
             onClick={() => highlightSource(marketsSourceId)}
-            title={`Lihat sumber ${marketsSourceId}`}
+            title={`View source ${marketsSourceId}`}
           >
             [{marketsSourceId}]
           </button>{' '}

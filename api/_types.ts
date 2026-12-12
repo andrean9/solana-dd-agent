@@ -105,7 +105,7 @@ export type OhlcvRow = [number, number, number, number, number, number]
 export interface TopHolder {
   rank: number
   address: string
-  /** Label from CoinGecko, or null. Null means "tanpa label" — never guessed. */
+  /** Label from CoinGecko, or null. Null means "unlabeled" — never guessed. */
   label: string | null
   amount: number | null
   percentage: number | null
@@ -182,7 +182,7 @@ export interface WalletBalances {
 
 /**
  * One entry of the W2 `token_stats` array (docs.coingecko.com/reference/
- * wallet-pnl, verified live 11 Des 2026): per-token realized/unrealized
+ * wallet-pnl, verified live 11 Dec 2026): per-token realized/unrealized
  * PnL plus the trade history behind it. `unrealizedUsd` is null when the
  * wallet holds none of the token any more.
  */
@@ -205,8 +205,8 @@ export interface WalletTokenPnl {
  * Solana). Totals are wallet-wide; `tokenStats` carries the per-token
  * breakdown the ownership panel matches by mint address. When a wallet
  * has no trade history, the API answers 200 with totals 0 and an empty
- * `token_stats` — that is "PnL tidak dapat dihitung", not a zero PnL
- * (verified live 11 Des 2026 on a top JUP holder).
+ * `token_stats` — that is "PnL cannot be computed", not a zero PnL
+ * (verified live 11 Dec 2026 on a top JUP holder).
  */
 export interface WalletPnl {
   realizedUsd: number | null

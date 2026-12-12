@@ -1,5 +1,5 @@
 /**
- * /api/wallet — ownership panel (SPEC §2.7 W1/W2, Fase 7).
+ * /api/wallet — ownership panel (SPEC §2.7 W1/W2, Phase 7).
  *
  * POST { walletAddress, mint } → whether the connected wallet holds the
  * token being analysed, its USD value, its share of the wallet's Solana
@@ -10,11 +10,11 @@
  * - Percentage is (token value / TOTAL SOLANA wallet value) × 100% and is
  *   labelled exactly that — `total_value_usd` only covers the requested
  *   networks (`networks=solana`).
- * - A holding with `value_usd: null` is "tidak dapat dinilai", never $0.
+ * - A holding with `value_usd: null` is "cannot be valued", never $0.
  * - PnL comes ONLY from W2. The 24h price change is NOT PnL and is never
  *   labelled as such. When W2 returns no entry for the token (empty
  *   `token_stats` — the common case for wallets without trade history),
- *   PnL is "tidak dapat dihitung" with the reason, never a fabricated 0.
+ *   PnL is "cannot be computed" with the reason, never a fabricated 0.
  * - Without a Pro key (Analyst+ endpoints) the whole panel is
  *   "unavailable" with the reason — the memo is unaffected.
  * - The wallet address is only ever sent to CoinGecko (W1/W2); it is
@@ -49,7 +49,7 @@ export interface WalletRequestBody {
 
 export interface OwnershipHolding {
   balance: number | null
-  /** null → "tidak dapat dinilai", never $0 (SPEC §2.7). */
+  /** null → "cannot be valued", never $0 (SPEC §2.7). */
   valueUsd: number | null
   priceUsd: number | null
   change24hPct: number | null
@@ -112,27 +112,27 @@ function clientIp(req: VercelRequest): string {
 function publicErrorMessage(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.code === 'no_key') {
-      return 'Wallet balances membutuhkan key Analyst — endpoint tidak tersedia tanpa key (mode keyless).'
+      return 'Wallet balances need an Analyst key — the endpoint is unavailable without a key (keyless mode).'
     }
     if (err.code === 'unauthorized') {
-      return 'Penyedia data menolak permintaan wallet (otorisasi).'
+      return 'The data provider rejected the wallet request (authorization).'
     }
     if (err.code === 'rate_limited') {
-      return 'Batas permintaan penyedia data tercapai — coba lagi sebentar lagi.'
+      return 'Data provider rate limit reached — try again shortly.'
     }
     if (err.code === 'timeout') {
-      return 'Permintaan data wallet kehabisan waktu.'
+      return 'The wallet data request timed out.'
     }
-    return 'Data wallet tidak dapat diambil saat ini.'
+    return 'Wallet data cannot be fetched right now.'
   }
   if (err instanceof Error) {
     const msg = sanitizeErrorMessage(err.message, knownSecrets())
     if (/api key|token|secret|401|403/i.test(msg)) {
-      return 'Terjadi kesalahan saat mengambil data dari penyedia.'
+      return 'Something went wrong while fetching data from the provider.'
     }
     return msg.length > 200 ? `${msg.slice(0, 197)}…` : msg
   }
-  return 'Terjadi kesalahan tak terduga.'
+  return 'An unexpected error occurred.'
 }
 
 /**
@@ -174,7 +174,7 @@ export function summarizeOwnership(
     pnlSummary = {
       status: 'unavailable',
       reason:
-        'Data PnL tidak dapat diambil dari penyedia — kepemilikan di atas tetap dari data balances.',
+        'PnL data could not be fetched from the provider — the ownership above still comes from the balances data.',
       realizedUsd: null,
       unrealizedUsd: null,
       averageBuyPriceUsd: null,
@@ -187,10 +187,10 @@ export function summarizeOwnership(
       pnlSummary = {
         status: 'unavailable',
         // Live-verified: W2 answers 200 with token_stats: [] for wallets
-        // without trade history (11 Des 2026). That means "cannot be
+        // without trade history (11 Dec 2026). That means "cannot be
         // computed from the available data", never a PnL of 0.
         reason:
-          'Coingecko tidak mengembalikan data PnL untuk token ini di wallet ini (tidak ada riwayat trade tercatat) — PnL tidak dapat dihitung dari data yang ada.',
+          'CoinGecko returned no PnL data for this token in this wallet (no recorded trade history) — PnL cannot be computed from the available data.',
         realizedUsd: null,
         unrealizedUsd: null,
         averageBuyPriceUsd: null,
@@ -244,7 +244,7 @@ export async function handleWallet(
   }
   try {
     // Mint validated separately so a bad/missing mint does not report the
-    // wallet-address message (Fase 8 QA: the old code reused one message
+    // wallet-address message (Phase 8 QA: the old code reused one message
     // for both fields).
     mint = validateSolanaAddress(typeof body.mint === 'string' ? body.mint : '')
   } catch (err) {
@@ -252,7 +252,7 @@ export async function handleWallet(
       return {
         ok: false,
         error: 'invalid_input',
-        reason: 'Alamat mint Solana tidak valid.',
+        reason: 'Invalid Solana mint address.',
       }
     }
     throw err
@@ -279,7 +279,7 @@ export async function handleWallet(
         percentageOfSolanaWallet: null,
         pnl: {
           status: 'unavailable',
-          reason: 'Data PnL tidak diambil karena balances tidak tersedia.',
+          reason: 'PnL data was not fetched because balances are unavailable.',
           realizedUsd: null,
           unrealizedUsd: null,
           averageBuyPriceUsd: null,
@@ -307,7 +307,7 @@ export async function handleWallet(
 /** Vercel serverless handler. */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
-    res.status(405).json({ ok: false, error: 'method_not_allowed', reason: 'Gunakan POST.' })
+    res.status(405).json({ ok: false, error: 'method_not_allowed', reason: 'Use POST.' })
     return
   }
   const ip = clientIp(req)
@@ -315,7 +315,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!limit.allowed) {
     res
       .status(429)
-      .json({ ok: false, error: 'rate_limited', reason: 'Terlalu banyak permintaan — coba lagi sebentar lagi.' })
+      .json({ ok: false, error: 'rate_limited', reason: 'Too many requests — try again shortly.' })
     return
   }
   let body: WalletRequestBody = {}

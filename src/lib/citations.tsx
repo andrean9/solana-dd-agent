@@ -1,7 +1,7 @@
 /**
- * Citations ([S#] / [D#]) rendered as clickable chips (SPEC §1.3.1, Fase 5).
+ * Citations ([S#] / [D#]) rendered as clickable chips (SPEC §1.3.1, Phase 5).
  *
- * The memo carries citations as plain text ("... 64,71% [S1]"), so the UI
+ * The memo carries citations as plain text ("... 64.71% [S1]"), so the UI
  * parses `[S1]`, `[S1, S2]` and `[D1]` tokens out of any text and renders
  * one chip per id. Clicking a chip scrolls the Sources panel to that
  * entry and highlights it for a moment.
@@ -27,7 +27,7 @@ export function CitedText({ text }: { text: string }): ReactNode {
           type="button"
           className="cite"
           onClick={() => highlightSource(id)}
-          title={`Lihat sumber ${id}`}
+          title={`View source ${id}`}
         >
           [{id}]
         </button>,

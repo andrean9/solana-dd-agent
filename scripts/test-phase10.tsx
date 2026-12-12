@@ -1,5 +1,5 @@
 /**
- * Fase 10 verification: mode otonom / Watchlist (SPEC §2.5.2).
+ * Phase 10 verification: autonomous mode / Watchlist (SPEC §2.5.2).
  *
  * Usage:
  *   npm run test:phase10            # fixture mode (deterministic, offline)
@@ -21,7 +21,8 @@
  *   [6] handleDd lightweight — analysis stays null, memo otherwise
  *       complete; cache keeps lightweight and full memos apart.
  *   [7] WatchlistPanel SSR — empty state, list, alert history, and the
- *       honest "no server-side scheduled check" note.
+ *       honest note that the demo watchlist is checked hourly by a
+ *       GitHub Action (Scheduled server alerts).
  *   [8] Live mode — lightweight handleDd for JUP returns a memo with a
  *       real price in memo.watch; no false alerts keyless.
  *
@@ -410,12 +411,12 @@ async function main() {
   console.log('\n[7] WatchlistPanel SSR')
   installLocalStorageStub({})
   const emptyHtml = renderToStaticMarkup(<WatchlistPanel {...emptyPanelProps()} />)
-  check('empty state says the watchlist is empty', emptyHtml.includes('Watchlist masih kosong'))
+  check('empty state says the watchlist is empty', emptyHtml.includes('The Watchlist is still empty'))
   check(
     'honest note says the demo watchlist is checked hourly by the Action',
-    emptyHtml.includes('diperiksa setiap jam oleh GitHub Action'),
+    emptyHtml.includes('checked hourly by a GitHub Action'),
   )
-  check('empty state explains how to add', emptyHtml.includes('Pantau'))
+  check('empty state explains how to add', emptyHtml.includes('press &quot;Watch'))
   const listProps = {
     ...emptyPanelProps(),
     tokens: [{ mint: MINT, ticker: 'JUP', name: 'Jupiter', addedAt: '2026-12-11T15:00:00.000Z' }],
@@ -426,11 +427,11 @@ async function main() {
   }
   const listHtml = renderToStaticMarkup(<WatchlistPanel {...listProps} />)
   check('list shows the token ticker', listHtml.includes('JUP'))
-  check('list shows the last price', listHtml.includes('$0,19'))
-  check('list shows the check-all button', listHtml.includes('Periksa ulang semua'))
-  check('alert history shows the sell kind label', listHtml.includes('Penjualan top holder'))
-  check('alert history shows the memo link', listHtml.includes('Lihat memo'))
-  check('watched token offers removal', listHtml.includes('Hapus dari Watchlist'))
+  check('list shows the last price', listHtml.includes('$0.19'))
+  check('list shows the check-all button', listHtml.includes('Re-check all'))
+  check('alert history shows the sell kind label', listHtml.includes('Top-holder selling'))
+  check('alert history shows the memo link', listHtml.includes('View memo'))
+  check('watched token offers removal', listHtml.includes('Remove from Watchlist'))
 
   // --- [8] Live mode ------------------------------------------------------------
   if (LIVE) {

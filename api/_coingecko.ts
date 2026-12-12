@@ -4,11 +4,11 @@
  * Sources (SPEC §4.2, R11): Pro (`pro-api.coingecko.com`, needs
  * `COINGECKO_API_KEY`), Demo (`api.coingecko.com`, keyless coin-level
  * endpoints only — onchain endpoints answer 401 without a Demo key, verified
- * live 11 Des 2026), GeckoTerminal (`api.geckoterminal.com`, keyless).
+ * live 11 Dec 2026), GeckoTerminal (`api.geckoterminal.com`, keyless).
  * Each adapter maps its own response shape into the internal model in
  * `./types.ts`. Nothing outside this file may touch a raw payload.
  *
- * Verified live 11 Des 2026 (see `api/fixtures/README.md`):
+ * Verified live 11 Dec 2026 (see `api/fixtures/README.md`):
  * - Pro: every endpoint in the interface answers 200, including Analyst+
  *   `top_holders`, `holders_chart`, `wallets/balances` and `trades`.
  * - `holders=max` returns only 10 holders; use `holders=40` for Solana.
@@ -63,18 +63,18 @@ export class ApiError extends Error {
 export function toApiError(status: number, detail = ''): ApiError {
   const suffix = detail ? `: ${detail}` : ''
   if (status === 401 || status === 403) {
-    return new ApiError('unauthorized', `CoinGecko menolak permintaan (HTTP ${status})${suffix}`, status)
+    return new ApiError('unauthorized', `CoinGecko rejected the request (HTTP ${status})${suffix}`, status)
   }
   if (status === 404) {
-    return new ApiError('not_found', `CoinGecko tidak punya resource itu (HTTP 404)${suffix}`, status)
+    return new ApiError('not_found', `CoinGecko does not have that resource (HTTP 404)${suffix}`, status)
   }
   if (status === 429) {
-    return new ApiError('rate_limited', `Batas rate CoinGecko tercapai (HTTP 429)${suffix}`, status)
+    return new ApiError('rate_limited', `CoinGecko rate limit reached (HTTP 429)${suffix}`, status)
   }
   if (status >= 500) {
-    return new ApiError('upstream', `Server CoinGecko bermasalah (HTTP ${status})${suffix}`, status)
+    return new ApiError('upstream', `CoinGecko server error (HTTP ${status})${suffix}`, status)
   }
-  return new ApiError('upstream', `Kesalahan CoinGecko (HTTP ${status})${suffix}`, status)
+  return new ApiError('upstream', `CoinGecko error (HTTP ${status})${suffix}`, status)
 }
 
 export interface FetchOptions {
@@ -120,7 +120,7 @@ export async function fetchJson(
       try {
         return (await res.json()) as unknown
       } catch {
-        throw new ApiError('bad_response', 'CoinGecko menjawab dengan data non-JSON')
+        throw new ApiError('bad_response', 'CoinGecko answered with non-JSON data')
       }
     } catch (err) {
       clearTimeout(timer)
@@ -137,8 +137,8 @@ export async function fetchJson(
       lastError = new ApiError(
         isTimeout ? 'timeout' : 'upstream',
         isTimeout
-          ? `Permintaan CoinGecko kehabisan waktu setelah ${timeoutMs} ms`
-          : `Permintaan CoinGecko gagal: ${err instanceof Error ? err.message : 'kesalahan tidak diketahui'}`,
+          ? `CoinGecko request timed out after ${timeoutMs} ms`
+          : `CoinGecko request failed: ${err instanceof Error ? err.message : 'unknown error'}`,
       )
       if (attempt === 0) {
         continue // one retry on timeout / network failure (cold-start safe)
@@ -146,7 +146,7 @@ export async function fetchJson(
       throw lastError
     }
   }
-  throw lastError ?? new ApiError('upstream', 'Permintaan CoinGecko gagal')
+  throw lastError ?? new ApiError('upstream', 'CoinGecko request failed')
 }
 
 // ---------------------------------------------------------------------------
@@ -337,7 +337,7 @@ export function parsePools(raw: unknown): PoolSummary[] {
 export function parseOhlcv(raw: unknown): OhlcvRow[] {
   const attrs = asRecord(asRecord(asRecord(raw).data).attributes)
   const list = asArray(attrs.ohlcv_list)
-  // Fase 8 QA: both the Pro and the GeckoTerminal API return ohlcv_list
+  // Phase 8 QA: both the Pro and the GeckoTerminal API return ohlcv_list
   // NEWEST-FIRST (fixture first row 2026-12-11, last row 2026-11-12).
   // Consumers (memo 24h high/low, sparkline closes) assume chronological
   // order, so normalise here — ascending by timestamp — instead of
@@ -478,10 +478,10 @@ export function parseWalletBalances(raw: unknown): WalletBalances {
         name: str(r.name),
         balance,
         valueUsd: num(r.value_usd),
-        // Live-verified field names (Fase 7, Pro response 11 Des 2026):
+        // Live-verified field names (Phase 7, Pro response 11 Dec 2026):
         // `price_usd` and `h24_price_change_percentage`. The older
         // `price` / `price_change_24h` names are kept as fallbacks only —
-        // the Fase 1 parser read those and silently returned nulls.
+        // the Phase 1 parser read those and silently returned nulls.
         priceUsd: num(r.price_usd ?? r.price),
         change24hPct: num(r.h24_price_change_percentage ?? r.price_change_24h),
       }
@@ -491,9 +491,9 @@ export function parseWalletBalances(raw: unknown): WalletBalances {
 
 export function parseWalletPnl(raw: unknown): WalletPnl {
   const attrs = asRecord(asRecord(asRecord(raw).data).attributes)
-  // Live-verified field names (Fase 7, Pro response + docs 11 Des 2026):
+  // Live-verified field names (Phase 7, Pro response + docs 11 Dec 2026):
   // `total_realized_pnl_usd` / `total_unrealized_pnl_usd` (strings) and a
-  // `token_stats` array with one entry per traded token. The Fase 1
+  // `token_stats` array with one entry per traded token. The Phase 1
   // parser read `realized_usd` / `unrealized_usd`, which the real API
   // never sends — kept only as a last-resort fallback.
   return {
@@ -594,7 +594,7 @@ export interface CoinGeckoSource {
 function notAvailable(source: string, what: string): ApiError {
   return new ApiError(
     'not_available',
-    `${what} tidak tersedia di sumber ${source}`,
+    `${what} is unavailable from the ${source} source`,
   )
 }
 
@@ -613,7 +613,7 @@ export class ProAdapter implements CoinGeckoSource {
 
   private requireKey(): string {
     if (!this.key) {
-      throw new ApiError('no_key', 'COINGECKO_API_KEY belum diatur; adapter Pro butuh key')
+      throw new ApiError('no_key', 'COINGECKO_API_KEY is not configured; the Pro adapter needs a key')
     }
     return this.key
   }

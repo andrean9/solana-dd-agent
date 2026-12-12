@@ -1,5 +1,5 @@
 /**
- * Fase 5 verification: UI + demo + wallet (SPEC §7).
+ * Phase 5 verification: UI + demo + wallet (SPEC §7).
  *
  * Usage:
  *   npm run test:phase5            # fixture mode (deterministic, offline)
@@ -16,7 +16,7 @@
  *       citation chips, Sources panel, peer category shown by NAME (not
  *       the raw id), disclaimers and the CoinGecko attribution.
  *   [5] MemoView SSR, H1-down memo — the holders section is honestly
- *       "tidak tersedia" with a reason; no fabricated holder numbers.
+ *       "unavailable" with a reason; no fabricated holder numbers.
  *   [6] The app never calls a sign/send method — no such call site exists
  *       in src/ (the UI only reads the public address).
  *   [7] One-click example mint (SPEC §6.2) — bob, unlisted, renders in
@@ -255,7 +255,7 @@ async function main() {
   )
   check(
     'disconnected panel says read-only, no signature',
-    disconnectedHtml.includes('read-only, tanpa tanda tangan'),
+    disconnectedHtml.includes('read-only, no signature'),
   )
   check(
     'disconnected panel shows no address',
@@ -276,7 +276,7 @@ async function main() {
   )
   check(
     'connected panel says only the public address is read',
-    connectedHtml.includes('Hanya alamat publik yang dibaca'),
+    connectedHtml.includes('Only the public address is read'),
   )
   check(
     'connected panel offers disconnect',
@@ -313,12 +313,12 @@ async function main() {
   )
   // SSR escapes & as &amp; in section titles.
   for (const title of [
-    'Identitas Token',
-    'Harga &amp; Riwayat',
-    'Likuiditas &amp; Pool',
-    'Konsentrasi Holder',
-    'Keamanan &amp; Risiko',
-    'Pembanding Se-Kategori',
+    'Token Identity',
+    'Price &amp; History',
+    'Liquidity &amp; Pools',
+    'Holder Concentration',
+    'Security &amp; Risk',
+    'Category Peers',
   ]) {
     check(`section renders: ${title}`, html.includes(title))
   }
@@ -331,15 +331,15 @@ async function main() {
   check(
     'peer category shown by NAME, not raw id',
     html.includes('Decentralized Exchange (DEX)'),
-    memo.sections.find((s) => s.title === 'Pembanding Se-Kategori')?.body.slice(0, 120),
+    memo.sections.find((s) => s.title === 'Category Peers')?.body.slice(0, 120),
   )
   check('peers table renders rows', html.includes('class="data-table"'))
   check('Sell Watch block renders', html.includes('Sell Watch'))
   check(
     'Sell Watch says no sales when nothing changed',
-    html.includes('Belum ada penjualan terdeteksi'),
+    html.includes('No selling detected yet'),
   )
-  check('holders table renders', html.includes('Dompet'))
+  check('holders table renders', html.includes('<th>Wallet</th>'))
   check('Sources panel renders', html.includes('class="sources-panel"'))
   check(
     'first source entry is addressable by id',
@@ -347,17 +347,17 @@ async function main() {
   )
   check(
     'derived provenance renders',
-    memo.derived.length > 0 && html.includes('Angka turunan'),
+    memo.derived.length > 0 && html.includes('Derived figures'),
   )
-  check('disclaimer renders', html.includes('bukan nasihat finansial'))
+  check('disclaimer renders', html.includes('not financial advice'))
   check(
     'CoinGecko attribution renders',
     html.includes('Data by CoinGecko API'),
   )
   check(
-    // id-ID locale separates time with dots, not colons.
+    // en-US date with a WIB suffix, e.g. "Dec 11, 2026, 22:47 WIB".
     'fetched time renders in WIB',
-    /Data per \d{2} \w+ \d{4}, \d{2}[.:]\d{2} WIB/.test(html),
+    /Data as of [A-Z][a-z]{2} \d{2}, \d{4}, \d{2}:\d{2} WIB/.test(html),
   )
 
   // --- [5] MemoView SSR, H1-down memo -----------------------------------------
@@ -372,12 +372,12 @@ async function main() {
       <MemoView memo={m2} onRefresh={() => undefined} />,
     )
     check(
-      'holders section says tidak tersedia',
-      html2.includes('Konsentrasi Holder') && html2.includes('tidak tersedia'),
+      'holders section says unavailable',
+      html2.includes('Holder Concentration') && html2.includes('Top-holder data unavailable'),
     )
     check(
       'holders section shows the reason, not a number',
-      !html2.includes('Top-10 holder:') || html2.includes('tidak tersedia'),
+      !html2.includes('Top-10 holders:') || html2.includes('unavailable'),
     )
     check(
       'Sell Watch is unavailable in the render',
@@ -407,7 +407,7 @@ async function main() {
   )
   check(
     'token input offers the bob example',
-    inputHtml.includes('bob — contoh token belum terdaftar'),
+    inputHtml.includes('bob — unlisted token example'),
   )
 
   // --- [8] Full App SSR (idle) ---------------------------------------------------
@@ -423,9 +423,9 @@ async function main() {
     </ConnectionProvider>,
   )
   check('app header renders', appHtml.includes('Solana Token Due-Diligence Agent'))
-  check('app renders the token input', appHtml.includes('Ticker atau alamat mint Solana'))
-  check('app renders the wallet panel', appHtml.includes('Kepemilikan Wallet'))
-  check('app renders the idle note', appHtml.includes('Masukkan ticker'))
+  check('app renders the token input', appHtml.includes('Ticker or Solana mint address'))
+  check('app renders the wallet panel', appHtml.includes('Wallet Ownership'))
+  check('app renders the idle note', appHtml.includes('Enter a ticker'))
 
   // --- [9] Live mode ---------------------------------------------------------------
   if (LIVE) {
@@ -439,14 +439,14 @@ async function main() {
         <MemoView memo={live.memo} onRefresh={() => undefined} />,
       )
       check('live memo renders all eight sections', [
-        'Identitas Token',
-        'Harga &amp; Riwayat',
-        'Likuiditas &amp; Pool',
-        'Konsentrasi Holder',
-        'Keamanan &amp; Risiko',
-        'Pembanding Se-Kategori',
-        'Verifikasi Onchain (RPC)',
-        'Kenapa Harganya Bergerak?',
+        'Token Identity',
+        'Price &amp; History',
+        'Liquidity &amp; Pools',
+        'Holder Concentration',
+        'Security &amp; Risk',
+        'Category Peers',
+        'Onchain Verification (RPC)',
+        'Why Did the Price Move?',
       ].every((t) => liveHtml.includes(t)))
       check(
         'live: holders unavailable without a key (honest)',

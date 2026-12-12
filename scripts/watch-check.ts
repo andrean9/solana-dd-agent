@@ -1,21 +1,21 @@
 /**
- * Fase 12 verification target + scheduled runner: real autonomy via a
+ * Phase 12 verification target + scheduled runner: real autonomy via a
  * scheduled GitHub Action (SPEC §2.5.2).
  *
- * The Fase 10 watchlist was honest but client-side only: checks ran while
+ * The Phase 10 watchlist was honest but client-side only: checks ran while
  * the app was open in the user's browser, so nothing watched while the
  * user slept — the owner rightly called it half a gimmick. This script
  * closes that gap for real: it checks the DEMO watchlist stored in the
  * repo (`data/watchlist.json` — JUP + bob, the tokens judges will see),
  * diffs against the committed state (`data/watch-state.json`), and writes
  * alerts to `public/watch-alerts.json`, which the app reads and shows as
- * "Peringatan terjadwal server".
+ * "Scheduled server alerts".
  *
  * Why a repo-stored watchlist (and not per-user localStorage): the Action
  * runs on GitHub's servers, which cannot see any browser's localStorage.
  * A shared, committed watchlist is the only thing a scheduled job can
  * check without a new account, a new secret, or a paid store — and it is
- * exactly what the demo needs. Per-browser watchlists (Fase 10) keep
+ * exactly what the demo needs. Per-browser watchlists (Phase 10) keep
  * working client-side, unchanged.
  *
  * Cost: the repo is public, so GitHub Actions minutes are free. No new
@@ -24,7 +24,7 @@
  * reserve and flags — holder/Sell Watch need the Analyst key, which is
  * why the script also reads COINGECKO_API_KEY from the environment when
  * present (in Actions: an optional repo secret of that name, added
- * manually in Fase 9 — never written here, never asked for in chat).
+ * manually in Phase 9 — never written here, never asked for in chat).
  * The memo built per token is the lightweight one (SPEC §2.5.2): full
  * deterministic memo, no Gemini call, so an hourly run never burns the
  * thin free-tier LLM quota.
@@ -228,19 +228,19 @@ export function loadDemoWatchlist(path: string): DemoWatchedToken[] {
   try {
     raw = readJsonFile(path)
   } catch {
-    throw new Error(`Tidak dapat membaca watchlist demo: ${path}`)
+    throw new Error(`Could not read the demo watchlist: ${path}`)
   }
   if (!isRecord(raw) || !Array.isArray(raw.tokens) || raw.tokens.length === 0) {
-    throw new Error('Watchlist demo tidak valid: butuh array "tokens" yang tidak kosong.')
+    throw new Error('Invalid demo watchlist: needs a non-empty "tokens" array.')
   }
   const out: DemoWatchedToken[] = []
   const seen = new Set<string>()
   for (const entry of raw.tokens) {
-    if (!isRecord(entry)) throw new Error('Watchlist demo tidak valid: entri token bukan objek.')
+    if (!isRecord(entry)) throw new Error('Invalid demo watchlist: a token entry is not an object.')
     if (typeof entry.mint !== 'string' || !BASE58_MINT.test(entry.mint)) {
-      throw new Error('Watchlist demo tidak valid: ada alamat mint yang tidak valid.')
+      throw new Error('Invalid demo watchlist: an invalid mint address is present.')
     }
-    if (seen.has(entry.mint)) throw new Error('Watchlist demo tidak valid: mint ganda.')
+    if (seen.has(entry.mint)) throw new Error('Invalid demo watchlist: duplicate mint.')
     seen.add(entry.mint)
     out.push({
       mint: entry.mint,
@@ -352,7 +352,7 @@ async function checkMint(
   if (rpc === null) {
     return {
       status: 'unavailable',
-      reason: 'Pemeriksaan onchain tidak dijalankan dalam mode ini.',
+      reason: 'Onchain check not run in this mode.',
       program: null,
       mintAuthority: null,
       freezeAuthority: null,
@@ -365,7 +365,7 @@ async function checkMint(
   } catch (err) {
     return {
       status: 'failed',
-      reason: watchErrorReason(err, 'Pemeriksaan onchain gagal.'),
+      reason: watchErrorReason(err, 'Onchain check failed.'),
       program: null,
       mintAuthority: null,
       freezeAuthority: null,
@@ -406,8 +406,8 @@ async function checkOneToken(
         status: 'failed',
         reason:
           resolved.status === 'ambiguous'
-            ? 'Alamat mint cocok dengan beberapa token.'
-            : 'Token tidak ditemukan atau belum terindeks.',
+            ? 'The mint address matches multiple tokens.'
+            : 'Token not found or not yet indexed.',
       },
       fresh: [],
       entry: null,
@@ -422,7 +422,7 @@ async function checkOneToken(
 
   // Sell Watch trade confirmation (SPEC §2.5.1): only when a previous
   // snapshot exists. Keyless the trades call fails (Demo/GT have no
-  // trades) — events stay "indikasi penjualan", exactly as in the
+  // trades) — events stay "indication of selling", exactly as in the
   // on-demand memo.
   let trades: Trade[] = []
   if (prevSnapshot) {
@@ -500,7 +500,7 @@ export async function runWatchCheck(opts: RunWatchCheckOptions): Promise<WatchCh
               ticker: t.ticker,
               checkedAt,
               status: 'failed',
-              reason: watchErrorReason(err, 'Pemeriksaan gagal.'),
+              reason: watchErrorReason(err, 'Check failed.'),
             },
             fresh: [],
             entry: null,
@@ -578,15 +578,15 @@ if (isMain) {
       )
     }
     console.log(
-      `  ${result.freshAlerts.length} peringatan baru · mode ${result.keyMode} · sumber ${result.source}${dryRun ? ' · dry-run (tidak menulis file)' : ''}`,
+      `  ${result.freshAlerts.length} new alerts · mode ${result.keyMode} · source ${result.source}${dryRun ? ' · dry-run (no files written)' : ''}`,
     )
     if (!result.ok) {
-      console.error('Semua token gagal diperiksa — tidak ada yang bisa dicatat.')
+      console.error('All tokens failed to check — nothing to record.')
       process.exit(1)
     }
   } catch (err) {
     console.error(
-      `Pemeriksaan terjadwal gagal: ${err instanceof Error ? err.message : 'kesalahan tak terduga'}`,
+      `Scheduled check failed: ${err instanceof Error ? err.message : 'unexpected error'}`,
     )
     process.exit(1)
   }

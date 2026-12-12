@@ -33,7 +33,7 @@ export interface ValidatedInput {
 export function validateInput(raw: string): ValidatedInput {
   const value = raw.trim()
   if (value.length === 0) {
-    throw new ValidationError('Masukkan ticker atau alamat mint Solana.')
+    throw new ValidationError('Enter a ticker or a Solana mint address.')
   }
   if (BASE58.test(value)) {
     return { kind: 'mint', value }
@@ -42,7 +42,7 @@ export function validateInput(raw: string): ValidatedInput {
     return { kind: 'ticker', value }
   }
   throw new ValidationError(
-    'Input tidak valid: pakai ticker (mis. JUP) atau alamat mint Solana (base58, 32–44 karakter).',
+    'Invalid input: use a ticker (e.g. JUP) or a Solana mint address (base58, 32–44 characters).',
   )
 }
 
@@ -50,7 +50,7 @@ export function validateInput(raw: string): ValidatedInput {
 export function validateSolanaAddress(raw: string): string {
   const value = raw.trim()
   if (!BASE58.test(value)) {
-    throw new ValidationError('Alamat wallet Solana tidak valid.')
+    throw new ValidationError('Invalid Solana wallet address.')
   }
   return value
 }
@@ -77,7 +77,7 @@ export const ALLOWED_ENDPOINTS = new Set([
 
 export function assertAllowedEndpoint(name: string): void {
   if (!ALLOWED_ENDPOINTS.has(name)) {
-    throw new ValidationError(`Endpoint '${name}' tidak diizinkan.`)
+    throw new ValidationError(`Endpoint '${name}' is not allowed.`)
   }
 }
 
