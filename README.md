@@ -233,7 +233,9 @@ asked for it. The Watchlist (phase 10, SPEC §2.5.2) closes that gap:
 this browser. Since phase 12 there IS a server-side scheduled check as
 well — but only for the shared demo watchlist (JUP + bob): a GitHub
 Action (`.github/workflows/watch-check.yml`) checks it every hour
-(`0 * * * *`, plus manual `workflow_dispatch`), diffs against the
+(`17 * * * *` — minute :17, since GitHub drops top-of-the-hour
+scheduled runs under load — plus manual `workflow_dispatch`), diffs
+against the
 committed state in `data/watch-state.json`, and writes alerts to
 `public/watch-alerts.json`, which the app shows as "Peringatan
 terjadwal server" with the run time and a link to the run. The repo is

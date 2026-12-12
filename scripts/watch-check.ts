@@ -30,8 +30,13 @@
  * thin free-tier LLM quota.
  *
  * Behaviour on failure (never crash the run on one bad token):
- *   - One token failing (resolve/fetch/RPC) is recorded per-token
- *     (status 'failed' + reason) and the run continues with the rest.
+ *   - A retryable upstream failure (HTTP 429 / timeout — keyless Demo
+ *     budget is per-IP and GitHub runner IPs are shared) is retried up
+ *     to twice with backoff (20s, then 40s) inside the same run, with
+ *     a 10s pause between tokens.
+ *   - One token still failing is recorded per-token (status 'failed' +
+ *     the real error reason, truncated to 200 chars) and the run
+ *     continues with the rest.
  *   - The run exits 0 when at least one token was checked OK; it exits
  *     1 only when ALL tokens failed or the watchlist itself is unusable.
  *   - A first check for a token only alerts on Sell Watch events (the
@@ -54,8 +59,9 @@ import { dirname, resolve, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { resolveToken } from '../api/resolve.ts'
 import { fetchTokenBundle } from '../api/pipeline.ts'
-import { createSources, type SourceSet } from '../api/coingecko.ts'
+import { ApiError, createSources, type SourceSet } from '../api/coingecko.ts'
 import { SourceLog } from '../api/evidence.ts'
+import { knownSecrets, sanitizeErrorMessage } from '../api/security.ts'
 import { validateSnapshot, type HolderSnapshot } from '../api/snapshot.ts'
 import { diffSellWatch } from '../api/sellwatch.ts'
 import { computeFlags } from '../api/flags.ts'
@@ -74,7 +80,11 @@ import {
 } from '../src/lib/watchlist.ts'
 import type { Trade } from '../api/types.ts'
 
-export const WATCH_SCHEDULE_CRON = '0 * * * *'
+// Minute :17, not :00 — GitHub drops/delays scheduled runs at the top
+// of the hour under load (verified 12 Des 2026: 8+ hourly runs at :00
+// never fired; the pipeline itself was green via workflow_dispatch).
+// Keep in sync with .github/workflows/watch-check.yml.
+export const WATCH_SCHEDULE_CRON = '17 * * * *'
 export const WATCH_WORKFLOW_PATH = '.github/workflows/watch-check.yml'
 
 /** One entry of the demo watchlist stored in the repo. */
@@ -140,8 +150,15 @@ export interface RunWatchCheckOptions {
   /** Injectable for tests: `undefined` (default) uses the real public
    * Solana RPC; `null` skips the onchain check (offline tests). */
   rpc?: RpcConnection | null
-  /** Delay between tokens (ms) — Demo rate-limit safety. Default 3000. */
+  /** Delay between tokens (ms) — Demo rate-limit safety. Default 10000:
+   * keyless Demo budget is per-IP and GitHub runner IPs are shared, so
+   * back-to-back token checks can exhaust the minute budget (bob failed
+   * consistently in Actions while JUP, checked first, passed). */
   delayMs?: number
+  /** Base backoff (ms) before retrying a token whose check failed with
+   * a retryable error (HTTP 429 / timeout). Retries wait backoff, then
+   * 2×backoff. Default 20000 — an hourly run has time to spare. */
+  retryBackoffMs?: number
   /** Compute everything but write no files. */
   dryRun?: boolean
   /** Clock override for tests. */
@@ -156,6 +173,30 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolvePromise) => setTimeout(resolvePromise, ms))
+}
+
+/**
+ * Short failure reason for the alerts file / UI: the real error message,
+ * truncated to 200 chars — never replaced by a generic text, so a failed
+ * scheduled check stays diagnosable from the committed alerts file.
+ * Safe to surface: the CoinGecko key travels in a request header
+ * (`x-cg-pro-api-key`, api/coingecko.ts), never in a URL, and error
+ * messages are built from status + upstream response body only. As
+ * defense-in-depth the message still passes through
+ * sanitizeErrorMessage with the process's known secrets before it is
+ * truncated and committed to the alerts file.
+ */
+export function watchErrorReason(err: unknown, fallback: string): string {
+  if (err instanceof Error && err.message.length > 0) {
+    return sanitizeErrorMessage(err.message, knownSecrets()).slice(0, 200)
+  }
+  return fallback
+}
+
+/** Retryable upstream failure (HTTP 429 / timeout) — worth a backoff
+ * retry inside the same hourly run; anything else fails the token. */
+export function isRetryableWatchError(err: unknown): boolean {
+  return err instanceof ApiError && err.retryable
 }
 
 function runSource(): 'github-actions' | 'local' {
@@ -324,16 +365,89 @@ async function checkMint(
   } catch (err) {
     return {
       status: 'failed',
-      reason:
-        err instanceof Error && err.message.length <= 200
-          ? err.message
-          : 'Pemeriksaan onchain gagal.',
+      reason: watchErrorReason(err, 'Pemeriksaan onchain gagal.'),
       program: null,
       mintAuthority: null,
       freezeAuthority: null,
       extensions: [],
       fetchedAt: new Date().toISOString(),
     }
+  }
+}
+
+/** One token-check attempt's outcome; state/alerts apply only on success. */
+interface TokenAttemptOutcome {
+  result: WatchCheckTokenResult
+  fresh: WatchAlert[]
+  entry: WatchStateEntry | null
+}
+
+/**
+ * Check one demo-watchlist token once. Throws on fetch/resolve transport
+ * failure (the caller retries retryable errors with backoff); an
+ * unresolved mint is a recorded failure, not a throw — retrying seconds
+ * later cannot change ambiguity or indexing.
+ */
+async function checkOneToken(
+  t: DemoWatchedToken,
+  checkedAt: string,
+  sources: SourceSet,
+  state: WatchState,
+  rpc: RpcConnection | null | undefined,
+): Promise<TokenAttemptOutcome> {
+  const sourceLog = new SourceLog()
+  const resolved = await resolveToken(t.mint, sources, sourceLog)
+  if (resolved.status !== 'resolved') {
+    return {
+      result: {
+        mint: t.mint,
+        ticker: t.ticker,
+        checkedAt,
+        status: 'failed',
+        reason:
+          resolved.status === 'ambiguous'
+            ? 'Alamat mint cocok dengan beberapa token.'
+            : 'Token tidak ditemukan atau belum terindeks.',
+      },
+      fresh: [],
+      entry: null,
+    }
+  }
+  const prevEntry = state.tokens[t.mint]
+  const prevSnapshot =
+    prevEntry?.snapshot != null ? validateSnapshot(prevEntry.snapshot, t.mint) : null
+  const prevRecord = prevEntry?.check ?? null
+
+  const bundle = await fetchTokenBundle(resolved, sources, sourceLog)
+
+  // Sell Watch trade confirmation (SPEC §2.5.1): only when a previous
+  // snapshot exists. Keyless the trades call fails (Demo/GT have no
+  // trades) — events stay "indikasi penjualan", exactly as in the
+  // on-demand memo.
+  let trades: Trade[] = []
+  if (prevSnapshot) {
+    try {
+      trades = await sources.pro.tokenTrades(t.mint)
+    } catch {
+      trades = []
+    }
+  }
+  bundle.sources = sourceLog.entries
+  const sellWatch = diffSellWatch(prevSnapshot, bundle, trades)
+
+  const rpcCheck = await checkMint(t.mint, rpc)
+  bundle.sources = sourceLog.entries
+
+  const flags = computeFlags(bundle, sellWatch, rpcCheck)
+  // Lightweight by construction: renderMemo is deterministic and the
+  // LLM synthesis step (api/dd.ts) is simply never called — no Gemini
+  // call per token, so an hourly run never burns the free-tier quota.
+  const memo = renderMemo(bundle, flags, sellWatch, rpcCheck)
+
+  return {
+    result: { mint: t.mint, ticker: t.ticker, checkedAt, status: 'ok', reason: null },
+    fresh: deriveAlerts(prevRecord, memo),
+    entry: { check: buildCheckRecord(memo), snapshot: memo.snapshot },
   }
 }
 
@@ -355,80 +469,51 @@ export async function runWatchCheck(opts: RunWatchCheckOptions): Promise<WatchCh
   const results: WatchCheckTokenResult[] = []
   const freshAlerts: WatchAlert[] = []
 
+  const delayMs = opts.delayMs ?? 10000
+  const retryBackoffMs = opts.retryBackoffMs ?? 20000
+  const MAX_TOKEN_RETRIES = 2
+
   for (let i = 0; i < tokens.length; i += 1) {
     const t = tokens[i]
-    if (i > 0 && (opts.delayMs ?? 3000) > 0) {
-      await sleep(opts.delayMs ?? 3000)
+    if (i > 0 && delayMs > 0) {
+      await sleep(delayMs)
     }
     const checkedAt = now()
-    try {
-      const sourceLog = new SourceLog()
-      const resolved = await resolveToken(t.mint, sources, sourceLog)
-      if (resolved.status !== 'resolved') {
-        results.push({
-          mint: t.mint,
-          ticker: t.ticker,
-          checkedAt,
-          status: 'failed',
-          reason:
-            resolved.status === 'ambiguous'
-              ? 'Alamat mint cocok dengan beberapa token.'
-              : 'Token tidak ditemukan atau belum terindeks.',
-        })
-        continue
-      }
-      const prevEntry = state.tokens[t.mint]
-      const prevSnapshot =
-        prevEntry?.snapshot != null ? validateSnapshot(prevEntry.snapshot, t.mint) : null
-      const prevRecord = prevEntry?.check ?? null
-
-      const bundle = await fetchTokenBundle(resolved, sources, sourceLog)
-
-      // Sell Watch trade confirmation (SPEC §2.5.1): only when a previous
-      // snapshot exists. Keyless the trades call fails (Demo/GT have no
-      // trades) — events stay "indikasi penjualan", exactly as in the
-      // on-demand memo.
-      let trades: Trade[] = []
-      if (prevSnapshot) {
-        try {
-          trades = await sources.pro.tokenTrades(t.mint)
-        } catch {
-          trades = []
+    // One token, with backoff retries on retryable upstream failures
+    // (429/timeout): keyless Demo budget is per-IP and runner IPs are
+    // shared, so a token can fail purely on rate limit while the next
+    // minute would pass. State/alerts are applied only on success, so
+    // a retry never duplicates an alert.
+    let outcome: TokenAttemptOutcome | null = null
+    for (let attempt = 0; attempt <= MAX_TOKEN_RETRIES; attempt += 1) {
+      try {
+        outcome = await checkOneToken(t, checkedAt, sources, state, opts.rpc)
+        break
+      } catch (err) {
+        if (!isRetryableWatchError(err) || attempt === MAX_TOKEN_RETRIES) {
+          // One token failing never aborts the rest — the failure is
+          // recorded in the alerts file so the next run (and the UI)
+          // show it honestly, with the real (truncated) reason.
+          outcome = {
+            result: {
+              mint: t.mint,
+              ticker: t.ticker,
+              checkedAt,
+              status: 'failed',
+              reason: watchErrorReason(err, 'Pemeriksaan gagal.'),
+            },
+            fresh: [],
+            entry: null,
+          }
+          break
         }
+        await sleep(retryBackoffMs * 2 ** attempt)
       }
-      bundle.sources = sourceLog.entries
-      const sellWatch = diffSellWatch(prevSnapshot, bundle, trades)
-
-      const rpcCheck = await checkMint(t.mint, opts.rpc)
-      bundle.sources = sourceLog.entries
-
-      const flags = computeFlags(bundle, sellWatch, rpcCheck)
-      // Lightweight by construction: renderMemo is deterministic and the
-      // LLM synthesis step (api/dd.ts) is simply never called — no Gemini
-      // call per token, so an hourly run never burns the free-tier quota.
-      const memo = renderMemo(bundle, flags, sellWatch, rpcCheck)
-
-      const fresh = deriveAlerts(prevRecord, memo)
-      freshAlerts.push(...fresh)
-      state.tokens[t.mint] = {
-        check: buildCheckRecord(memo),
-        snapshot: memo.snapshot,
-      }
-      results.push({ mint: t.mint, ticker: t.ticker, checkedAt, status: 'ok', reason: null })
-    } catch (err) {
-      // One token failing never aborts the rest — the failure is recorded
-      // in the alerts file so the next run (and the UI) show it honestly.
-      results.push({
-        mint: t.mint,
-        ticker: t.ticker,
-        checkedAt,
-        status: 'failed',
-        reason:
-          err instanceof Error && err.message.length <= 200
-            ? err.message
-            : 'Pemeriksaan gagal.',
-      })
     }
+    if (outcome === null) continue // unreachable: loop always sets outcome
+    freshAlerts.push(...outcome.fresh)
+    if (outcome.entry !== null) state.tokens[t.mint] = outcome.entry
+    results.push(outcome.result)
   }
 
   const ok = results.some((r) => r.status === 'ok')

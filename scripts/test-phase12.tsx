@@ -43,13 +43,16 @@ import { fileURLToPath } from 'node:url'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import {
+  isRetryableWatchError,
   loadDemoWatchlist,
   loadScheduledAlertsFile,
   loadWatchState,
   runWatchCheck,
   validateScheduledAlert,
+  watchErrorReason,
   type ScheduledAlertsFile,
 } from './watch-check.ts'
+import { ApiError } from '../api/coingecko.ts'
 import {
   buildCheckRecord,
   deriveAlerts,
@@ -179,7 +182,7 @@ function fixtureScheduledFile(): ScheduledAlertsFile {
     version: 1,
     generatedAt: '2026-12-12T01:00:00.000Z',
     schedule: 'hourly',
-    scheduleCron: '0 * * * *',
+    scheduleCron: '17 * * * *',
     source: 'github-actions',
     workflow: '.github/workflows/watch-check.yml',
     runId: '123456789',
@@ -397,12 +400,46 @@ async function main() {
   check('null input → null', parseScheduledAlertsFile(null) === null)
   check('corrupt JSON-shaped input → null', parseScheduledAlertsFile('not an object') === null)
 
+  // --- [5b] Failure reason + retry classification ------------------------------
+  // Regression (12 Des 2026): bob failed in Actions with the generic
+  // "Pemeriksaan gagal." because a >200-char error message was replaced
+  // wholesale. The reason must keep the real message, truncated.
+  console.log('\n[5b] Failure reason + retry classification')
+  const longReason = watchErrorReason(new Error('x'.repeat(300)), 'fallback')
+  check('long error message is truncated to 200 chars', longReason.length === 200)
+  check(
+    'short error message is kept verbatim',
+    watchErrorReason(new Error('Batas rate CoinGecko tercapai (HTTP 429)'), 'fallback') ===
+      'Batas rate CoinGecko tercapai (HTTP 429)',
+  )
+  check('non-Error falls back', watchErrorReason('nope', 'fallback') === 'fallback')
+  check(
+    'key header pattern is redacted from the reason',
+    !watchErrorReason(new Error('x-cg-pro-api-key: abc123secret failed'), 'fallback').includes(
+      'abc123secret',
+    ),
+  )
+  check('empty message falls back', watchErrorReason(new Error(''), 'fallback') === 'fallback')
+  check(
+    '429 is retryable',
+    isRetryableWatchError(new ApiError('rate_limited', 'HTTP 429', 429)) === true,
+  )
+  check(
+    'timeout is retryable',
+    isRetryableWatchError(new ApiError('timeout', 'timeout')) === true,
+  )
+  check(
+    '404 is not retryable',
+    isRetryableWatchError(new ApiError('not_found', 'HTTP 404', 404)) === false,
+  )
+  check('plain Error is not retryable', isRetryableWatchError(new Error('boom')) === false)
+
   // --- [6] Workflow file --------------------------------------------------------
   console.log('\n[6] Workflow file')
   const workflowPath = join(ROOT, '.github', 'workflows', 'watch-check.yml')
   check('workflow file exists', existsSync(workflowPath))
   const workflow = existsSync(workflowPath) ? readFileSync(workflowPath, 'utf-8') : ''
-  check('workflow has the hourly cron', workflow.includes("cron: '0 * * * *'"))
+  check('workflow has the hourly cron', workflow.includes("cron: '17 * * * *'"))
   check('workflow has workflow_dispatch', workflow.includes('workflow_dispatch'))
   check('workflow runs npm run watch:check', workflow.includes('npm run watch:check'))
   check('workflow has contents: write', workflow.includes('contents: write'))
