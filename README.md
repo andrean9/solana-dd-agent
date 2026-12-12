@@ -193,7 +193,7 @@ missing value is shown as "tidak tersedia".
   checks: risk engine + Sell Watch), `npm run test:phase4` (48 fixture +
   55 live: evidence & citations), `npm run test:phase5` (48 fixture +
   51 live: UI SSR renders + dummy read-only wallet adapter),
-  `npm run test:phase6` (39 fixture + 44 live: LLM synthesis + per-sentence
+  `npm run test:phase6` (46 fixture + 44 live: LLM synthesis + per-sentence
   validation, 1 real Gemini call), `npm run test:phase7` (54 fixture +
   56 live: wallet ownership W1 + PnL W2, incl. the live-verified parser
   fix for `price_usd` / `h24_price_change_percentage`).
@@ -218,7 +218,7 @@ missing value is shown as "tidak tersedia".
   derivation on server state, scheduled-file parser, workflow file,
   WatchlistPanel SSR with the scheduled section, live `runWatchCheck`
   against the real keyless APIs).
-  Total suite: 531 fixture checks + 520 live checks verified this round
+  Total suite: 538 fixture checks + 520 live checks verified this round
   (phase 6's 44 live checks are pending — the Gemini API timed out from
   this machine during the run; the product does not depend on it, the
   template fallback covers it).
