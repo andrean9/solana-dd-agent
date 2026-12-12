@@ -34,8 +34,10 @@ key needed; try `JUP`, or the one-click unlisted-token example (`bob`).
 
 ## Screenshots
 
-Captured 11 Dec 2026 from the local dev server (keyless Demo +
-GeckoTerminal) with a headless browser — real live data, no mocks:
+Captured 12 Dec 2026 from the live production demo
+(https://solana-dd-agent-five.vercel.app) with a headless browser —
+real live data, full memo with holders, Sell Watch and LLM analysis,
+no mocks:
 
 - **JUP memo (desktop):** `docs/screenshots/memo-jup-desktop.png` — all
   eight sections, flags, sparkline, citations, Sources panel.
