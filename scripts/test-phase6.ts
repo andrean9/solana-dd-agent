@@ -275,6 +275,7 @@ async function main() {
   const valid = stubClient(validReply)
   const analysisValid = await synthesizeAnalysis(memo, valid.client)
   check("valid LLM text → source 'llm'", analysisValid.source === 'llm', `got=${analysisValid.source}`)
+  check('llm fallbackReason is null', analysisValid.fallbackReason === null)
   check('valid LLM text → 0 sentences removed', analysisValid.removedSentences === 0)
   check('valid LLM text → model recorded', analysisValid.model === 'stub-flash')
   check(
@@ -328,6 +329,19 @@ async function main() {
   check('template narrative is the memo summary', analysisDown.narrative === memo.summary)
   check('template analysis is non-empty', analysisDown.agentAnalysis.length > 20)
   check('template model is null', analysisDown.model === null)
+  check(
+    'template fallbackReason recorded (Fase 9 observability)',
+    typeof analysisDown.fallbackReason === 'string' &&
+      analysisDown.fallbackReason.length > 0,
+    `got=${analysisDown.fallbackReason}`,
+  )
+  const analysisNoKey = await synthesizeAnalysis(memo, null)
+  check(
+    'no-key fallbackReason names the missing env var',
+    analysisNoKey.source === 'template' &&
+      (analysisNoKey.fallbackReason ?? '').includes('GEMINI_API_KEY'),
+    `got=${analysisNoKey.fallbackReason}`,
+  )
 
   // --- [6] Garbage reply → template ----------------------------------------------
   console.log('\n[6] Garbage (non-JSON) reply → template fallback')

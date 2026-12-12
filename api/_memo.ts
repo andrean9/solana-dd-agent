@@ -73,6 +73,11 @@ export interface MemoAnalysis {
   source: 'llm' | 'template'
   model: string | null
   removedSentences: number
+  /** Why the template was used (sanitised, never contains a key).
+   * Null when source is 'llm'. Fase 9: a silent LLM failure on the live
+   * deploy was undiagnosable — the reason now travels with the memo,
+   * like every other unavailable section. */
+  fallbackReason: string | null
 }
 
 export interface SellWatchEventOut {

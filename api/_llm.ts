@@ -528,6 +528,7 @@ export async function synthesizeAnalysis(
       source: 'template',
       model: null,
       removedSentences: 0,
+      fallbackReason: 'GEMINI_API_KEY tidak terkonfigurasi di server.',
     }
   }
   try {
@@ -563,6 +564,8 @@ export async function synthesizeAnalysis(
         source: 'template',
         model,
         removedSentences: removed,
+        fallbackReason:
+          'Semua kalimat LLM dihapus validasi angka — template dipakai.',
       }
     }
     return {
@@ -571,14 +574,21 @@ export async function synthesizeAnalysis(
       source: 'llm',
       model,
       removedSentences: removed,
+      fallbackReason: null,
     }
-  } catch {
+  } catch (err) {
     return {
       narrative: template.narrative,
       agentAnalysis: template.agentAnalysis,
       source: 'template',
       model: null,
       removedSentences: 0,
+      // LlmError messages carry model + HTTP status/timeout only, never
+      // the key. Anything else stays generic.
+      fallbackReason:
+        err instanceof LlmError
+          ? err.message.slice(0, 200)
+          : 'Panggilan LLM gagal (error tidak dikenal).',
     }
   }
 }

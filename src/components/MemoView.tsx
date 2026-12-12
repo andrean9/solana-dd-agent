@@ -245,6 +245,12 @@ export function MemoView({
           <p>
             <CitedText text={memo.analysis.agentAnalysis} />
           </p>
+          {memo.analysis.source === 'template' &&
+            memo.analysis.fallbackReason !== null && (
+              <p className="muted">
+                Alasan template dipakai: {memo.analysis.fallbackReason}
+              </p>
+            )}
           {memo.analysis.removedSentences > 0 && (
             <p className="muted">
               {memo.analysis.removedSentences} kalimat dari LLM dihapus
