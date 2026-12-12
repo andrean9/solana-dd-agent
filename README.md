@@ -206,7 +206,7 @@ missing value is shown as "tidak tersedia".
   rendered unstyled. Both have regression tests.
 - **Tests (phase 10):** `npm run test:phase10` (62 fixture + 68 live
   checks: Watchlist add/remove, alert derivation, lightweight mode).
-- **Tests (phase 11):** `npm run test:phase11` (97 fixture + 104 live
+- **Tests (phase 11):** `npm run test:phase11` (106 fixture + 104 live
   checks: RPC cross-check + Token-2022 audit, verdict score, "why did it
   move?", MemoView SSR with the verdict band, language polish).
   Live-verified 12 Dec 2026: JUP RPC `ok` (SPL Token, mint/freeze revoked,
@@ -216,7 +216,7 @@ missing value is shown as "tidak tersedia".
   derivation on server state, scheduled-file parser, workflow file,
   WatchlistPanel SSR with the scheduled section, live `runWatchCheck`
   against the real keyless APIs).
-  Total suite: 513 fixture checks + 520 live checks verified this round
+  Total suite: 531 fixture checks + 520 live checks verified this round
   (phase 6's 44 live checks are pending — the Gemini API timed out from
   this machine during the run; the product does not depend on it, the
   template fallback covers it).

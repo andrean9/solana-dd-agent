@@ -54,7 +54,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { PublicKey, type AccountInfo } from '@solana/web3.js'
+import { PublicKey } from '@solana/web3.js'
 import {
   DemoAdapter,
   GeckoTerminalAdapter,
@@ -71,12 +71,16 @@ import {
 } from '../api/_pipeline.ts'
 import { computeFlags } from '../api/_flags.ts'
 import {
+  base58Decode,
+  base58Encode,
   checkMintOnChain,
   compareAuthority,
+  isValidPubkey,
   parseMintAccountData,
   RpcError,
   TOKEN_2022_PROGRAM_ID,
   TOKEN_PROGRAM_ID,
+  type RpcAccountInfo,
   type RpcConnection,
   type RpcMintCheck,
 } from '../api/_solana.ts'
@@ -241,18 +245,12 @@ function transferHookData(programId: string): Buffer {
   return buf
 }
 
-function mintAccount(data: Buffer, owner: string): AccountInfo<Buffer> {
-  return {
-    data,
-    executable: false,
-    lamports: 2039280,
-    owner: new PublicKey(owner),
-    rentEpoch: 0,
-  }
+function mintAccount(data: Buffer, owner: string): RpcAccountInfo {
+  return { data, owner }
 }
 
 function stubConnection(
-  info: AccountInfo<Buffer> | null,
+  info: RpcAccountInfo | null,
   opts?: { throwErr?: Error; never?: boolean },
 ): RpcConnection {
   return {
@@ -497,6 +495,37 @@ async function main() {
     'never-answering RPC times out (RpcError, fast)',
     timeoutThrew && Date.now() - t0 < 2000,
     `took ${Date.now() - t0} ms`,
+  )
+
+  // --- [4b] base58 codec + no web3.js on the server path ---------------------
+  // Fase 9 regression: @solana/web3.js (CJS, dynamic require("buffer"))
+  // crashed the Vercel ESM serverless function at invocation. _solana.ts
+  // must stay dependency-free; the codec must match PublicKey exactly.
+  console.log('\n[4b] base58 codec + server path bebas web3.js')
+  for (const addr of [TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID, MINT, SYS]) {
+    const decoded = base58Decode(addr)
+    check(
+      `base58 roundtrip ${addr.slice(0, 8)}…`,
+      decoded !== null &&
+        decoded.length === 32 &&
+        base58Encode(decoded) === addr &&
+        Buffer.from(decoded).equals(new PublicKey(addr).toBuffer()),
+    )
+  }
+  check(
+    'base58 all-zero pubkey encodes as 32 ones',
+    base58Encode(new Uint8Array(32)) === '1'.repeat(32),
+  )
+  check('base58 rejects non-alphabet chars', base58Decode('0OIl') === null)
+  check('isValidPubkey accepts JUP mint', isValidPubkey(MINT))
+  check('isValidPubkey rejects short string', !isValidPubkey('abc'))
+  const solanaSrc = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), '..', 'api', '_solana.ts'),
+    'utf8',
+  )
+  check(
+    'api/_solana.ts does not import @solana/web3.js (Vercel ESM crash)',
+    !/from\s+['"]@solana\/web3\.js['"]/.test(solanaSrc),
   )
 
   // --- [5] computeFlags with rpcCheck ----------------------------------------
