@@ -439,6 +439,45 @@ async function main() {
         calledUrls[1].includes('/gemini-flash-lite-latest:generateContent'),
       `urls=${calledUrls.join(' | ')}`,
     )
+    // Google's error message detail is carried into the combined error.
+    calledUrls.length = 0
+    globalThis.fetch = (async (url: string) => {
+      calledUrls.push(String(url))
+      return new Response(
+        JSON.stringify({ error: { message: 'model not found for project' } }),
+        { status: 400 },
+      )
+    }) as typeof fetch
+    let detailMsg = ''
+    try {
+      await client.generate({ system: 's', user: 'u' })
+    } catch (err) {
+      detailMsg = err instanceof Error ? err.message : ''
+    }
+    check(
+      'HTTP error detail from Google is recorded',
+      detailMsg.includes('400') && detailMsg.includes('model not found'),
+      `got=${detailMsg}`,
+    )
+    // A primary timeout must NOT trigger the fallback call (30 s budget).
+    calledUrls.length = 0
+    globalThis.fetch = (async (url: string) => {
+      calledUrls.push(String(url))
+      const abort = new Error('aborted')
+      abort.name = 'AbortError'
+      throw abort
+    }) as typeof fetch
+    let timeoutMsg = ''
+    try {
+      await client.generate({ system: 's', user: 'u' })
+    } catch (err) {
+      timeoutMsg = err instanceof Error ? err.message : ''
+    }
+    check(
+      'primary timeout skips fallback (function time budget)',
+      calledUrls.length === 1 && timeoutMsg.includes('timeout'),
+      `calls=${calledUrls.length} got=${timeoutMsg}`,
+    )
   } finally {
     globalThis.fetch = realFetch
   }

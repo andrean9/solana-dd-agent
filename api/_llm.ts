@@ -59,7 +59,10 @@ const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models'
 const DEFAULT_MODEL = 'gemini-flash-latest'
 const DEFAULT_FALLBACK_MODEL = 'gemini-flash-lite-latest'
 const LLM_TIMEOUT_MS = 15_000
-const MAX_OUTPUT_TOKENS = 1200
+// 4096, not 1200 (Fase 9): the *-latest aliases think before answering
+// and thinking tokens count against the output budget — 1200 could
+// truncate the JSON reply mid-object.
+const MAX_OUTPUT_TOKENS = 4096
 
 // ---------------------------------------------------------------------------
 // Number handling (Indonesian formatting).
@@ -422,9 +425,11 @@ export function renderTemplateAnalysis(
 // ---------------------------------------------------------------------------
 
 export class LlmError extends Error {
-  constructor(message: string) {
+  readonly kind: 'timeout' | 'http' | 'other'
+  constructor(message: string, kind: 'timeout' | 'http' | 'other' = 'other') {
     super(message)
     this.name = 'LlmError'
+    this.kind = kind
   }
 }
 
@@ -458,7 +463,22 @@ async function callGeminiModel(
       },
     )
     if (!res.ok) {
-      throw new LlmError(`Gemini ${model} menjawab ${res.status}`)
+      // Include Google's own error message (truncated) — a bare status
+      // code was not diagnosable on the live deploy (400 on
+      // flash-lite-latest, Fase 9). The message never contains the key.
+      let detail = ''
+      try {
+        const errBody = (await res.json()) as {
+          error?: { message?: string; status?: string }
+        }
+        detail = (errBody.error?.message ?? '').slice(0, 160)
+      } catch {
+        // Non-JSON error body — status alone will have to do.
+      }
+      throw new LlmError(
+        `Gemini ${model} menjawab ${res.status}${detail ? `: ${detail}` : ''}`,
+        'http',
+      )
     }
     const body = (await res.json()) as {
       candidates?: Array<{
@@ -474,7 +494,10 @@ async function callGeminiModel(
   } catch (err) {
     if (err instanceof LlmError) throw err
     if (err instanceof Error && err.name === 'AbortError') {
-      throw new LlmError(`Gemini ${model} timeout ${LLM_TIMEOUT_MS} ms`)
+      throw new LlmError(
+        `Gemini ${model} timeout ${LLM_TIMEOUT_MS} ms`,
+        'timeout',
+      )
     }
     throw new LlmError(
       `Gemini ${model} gagal: ${err instanceof Error ? err.message : 'unknown'}`,
@@ -497,6 +520,11 @@ export function createGeminiClient(
         return { text, model }
       } catch (err) {
         primaryError = err
+        // No fallback after a timeout: it already burned the 15 s LLM
+        // budget, and a second call risks the 30 s function limit
+        // (live memo measured 16.5 s with timeout + fallback, Fase 9).
+        // The template issues instead, with the reason recorded.
+        if (err instanceof LlmError && err.kind === 'timeout') throw err
       }
       // One fallback attempt (SPEC §5.1): Flash-Lite on primary failure.
       // If the fallback also fails, BOTH errors are reported — the
