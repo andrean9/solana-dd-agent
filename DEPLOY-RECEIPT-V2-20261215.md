@@ -31,3 +31,9 @@ Submission link unchanged. Winners announced 22 Dec 2026 — no win claimed.
   watchlist is now proven by run history, but proof strip not in video)
 - README screenshots not retaken with the new hero
 - No blind G9 audit vs real competitor entries (not public pre-deadline)
+
+## Fold + screenshot deploy (15 Dec 2026 ~15:05 WIB)
+- Commit e9131b4: Watchlist & Wallet folded (<details>) on first screen,
+  hero v2 screenshot docs/screenshots/hero-v2.png embedded in README
+- Deployment dpl_9xignzdeNjeENeGVMijQqJC3gLKg production READY, aliasError null
+- Live GET / 200, bundle contains fold summaries; POST /api/dd JUP 93/100
