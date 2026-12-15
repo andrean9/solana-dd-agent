@@ -44,6 +44,12 @@ only what the run history shows.
 
 ## Screenshots
 
+![Proof-first hero — 8 sections, published score weights, 538 fixture checks, 0 signatures](docs/screenshots/hero-v2.png)
+
+- **Proof-first hero (15 Dec 2026):** `docs/screenshots/hero-v2.png` —
+  verdict before watchlist; Watchlist and Wallet start folded so the
+  first screen is the proof, not the panels.
+
 Captured 12 Dec 2026 from the live production demo
 (https://solana-dd-agent-five.vercel.app) with a headless browser —
 real live data, full memo with holders, Sell Watch and LLM analysis,

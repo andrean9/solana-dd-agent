@@ -404,6 +404,8 @@ function App() {
         </p>
       )}
 
+      <details className="fold">
+        <summary>Watchlist &amp; Sell Watch — scheduled checks, alerts</summary>
       <WatchlistPanel
         tokens={watchTokens}
         checks={watchChecks}
@@ -423,7 +425,12 @@ function App() {
         onClearAlerts={clearWatchAlerts}
       />
 
-      <WalletPanel mint={currentMemo?.token.mint ?? null} />
+      </details>
+
+      <details className="fold">
+        <summary>Wallet (read-only) — holdings, 0 signatures</summary>
+        <WalletPanel mint={currentMemo?.token.mint ?? null} />
+      </details>
 
       <p className="disclaimer">
         This memo is information, not financial advice.
