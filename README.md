@@ -8,6 +8,16 @@ Superteam), track **AI Agents**.
 **▶ Live demo: https://solana-dd-agent-five.vercel.app** — no sign-up, no
 key needed; try `JUP`, or the one-click unlisted-token example (`bob`).
 
+**Proof a judge can check in 60 seconds:** 8 memo sections · 0–100 score
+with published weights · every number carries a clickable `[n]` citation
+(endpoint, fetch time, raw value) · missing data says "unavailable" with
+the reason · wallet connect is read-only (0 signatures) · 538 fixture
+checks in the test suite. Scheduled watch checks are proven by GitHub
+Actions run history (event `schedule`, latest green run linked from the
+app's Scheduled server alerts panel) — GitHub throttles cron on public
+repos, so runs land less often than the hourly cron expression; we claim
+only what the run history shows.
+
 > **Status: Phase 9 deployed — live demo on Vercel (Hobby, free).**
 > The memo renders in the browser with clickable `[n]` citations, a Sources
 > panel, Sell Watch, LLM "Agent Analysis" (Gemini, validated per sentence),

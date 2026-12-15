@@ -12,7 +12,30 @@
 
 .sub {
   color: #666;
-  margin: 0 0 1.5rem;
+  margin: 0 0 1rem;
+  line-height: 1.55;
+}
+
+.proof-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+}
+
+.proof-strip span {
+  border: 1px solid #ddd;
+  border-radius: 999px;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.9rem;
+  background: #f9fafb;
+}
+
+.proof-flow {
+  color: #444;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  margin: 0 0 1.25rem;
 }
 
 .muted {

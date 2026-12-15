@@ -338,10 +338,22 @@ function App() {
   return (
     <main className="page">
       <header className="header">
-        <h1>🔍 Solana Token Due-Diligence Agent</h1>
+        <h1>Solana Token Due-Diligence Agent</h1>
         <p className="sub">
-          Data-backed memo — every number linked to its source · Data by
-          CoinGecko API
+          Paste a ticker or mint. Get a verdict where every number links to
+          the exact CoinGecko / onchain call behind it — missing data says
+          "unavailable", never invented.
+        </p>
+        <div className="proof-strip" aria-label="Proof summary">
+          <span><strong>8</strong> memo sections</span>
+          <span><strong>0–100</strong> score, weights published</span>
+          <span><strong>538</strong> fixture checks</span>
+          <span><strong>0</strong> signatures — wallet read-only</span>
+        </div>
+        <p className="proof-flow">
+          1 · Resolve token (never guesses an ambiguous ticker) → 2 · Fetch
+          CoinGecko + Solana RPC → 3 · Score from cited flags → 4 · Click any
+          [n] to audit the source
         </p>
       </header>
 
@@ -351,27 +363,6 @@ function App() {
         onSubmit={(q) => void analyze(q, currentMemo)}
         loading={state.kind === 'loading'}
       />
-
-      <WatchlistPanel
-        tokens={watchTokens}
-        checks={watchChecks}
-        alerts={watchAlerts}
-        scheduled={scheduledAlerts}
-        checking={watchChecking}
-        checkStatus={watchStatus}
-        checkError={watchError}
-        lastCheckedAt={lastCheckedAt}
-        currentMint={currentMemo?.token.mint ?? null}
-        currentTicker={currentMemo?.token.ticker ?? null}
-        currentName={currentMemo?.token.name ?? null}
-        onAddCurrent={addCurrentToWatchlist}
-        onRemove={removeFromWatchlist}
-        onCheckAll={() => void checkAll(false)}
-        onAnalyze={(mint) => void analyze(mint, currentMemo)}
-        onClearAlerts={clearWatchAlerts}
-      />
-
-      <WalletPanel mint={currentMemo?.token.mint ?? null} />
 
       {state.kind === 'loading' && (
         <p className="loading" role="status">
@@ -406,12 +397,33 @@ function App() {
 
       {state.kind === 'idle' && (
         <p className="note">
-          Enter a ticker (e.g. JUP) or a Solana mint address, then press
-          Analyze. The memo shows identity, price, liquidity, holders,
-          security, peers, risk flags, and the Sources panel — every number
-          cited to the API call behind it.
+          Judge in 60 seconds: run JUP for the listed-token memo, then
+          "bob" for a real token CoinGecko has not listed — onchain sections
+          still work, coin sections honestly say unavailable. Click any [n]
+          citation to see endpoint, fetch time, and raw value.
         </p>
       )}
+
+      <WatchlistPanel
+        tokens={watchTokens}
+        checks={watchChecks}
+        alerts={watchAlerts}
+        scheduled={scheduledAlerts}
+        checking={watchChecking}
+        checkStatus={watchStatus}
+        checkError={watchError}
+        lastCheckedAt={lastCheckedAt}
+        currentMint={currentMemo?.token.mint ?? null}
+        currentTicker={currentMemo?.token.ticker ?? null}
+        currentName={currentMemo?.token.name ?? null}
+        onAddCurrent={addCurrentToWatchlist}
+        onRemove={removeFromWatchlist}
+        onCheckAll={() => void checkAll(false)}
+        onAnalyze={(mint) => void analyze(mint, currentMemo)}
+        onClearAlerts={clearWatchAlerts}
+      />
+
+      <WalletPanel mint={currentMemo?.token.mint ?? null} />
 
       <p className="disclaimer">
         This memo is information, not financial advice.
