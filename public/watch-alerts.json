@@ -1,30 +1,50 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-22T16:49:59.461Z",
+  "generatedAt": "2026-12-22T22:00:21.362Z",
   "schedule": "hourly",
   "scheduleCron": "17 * * * *",
   "source": "github-actions",
   "workflow": ".github/workflows/watch-check.yml",
-  "runId": "51114360406",
-  "runUrl": "https://github.com/andrean9/solana-dd-agent/actions/runs/51114360406",
+  "runId": "51180708353",
+  "runUrl": "https://github.com/andrean9/solana-dd-agent/actions/runs/51180708353",
   "keyMode": "keyless",
   "tokens": [
     {
       "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
       "ticker": "JUP",
-      "checkedAt": "2026-12-22T16:49:59.462Z",
+      "checkedAt": "2026-12-22T22:00:21.363Z",
       "status": "ok",
       "reason": null
     },
     {
       "mint": "A3H3i6NApqJhuW17dXV6jdfKcJPmrRdz9dyAufWBXqnD",
       "ticker": "bob",
-      "checkedAt": "2026-12-22T16:50:12.287Z",
+      "checkedAt": "2026-12-22T22:00:35.333Z",
       "status": "ok",
       "reason": null
     }
   ],
   "alerts": [
+    {
+      "id": "2026-12-22T22:00:21.513Z-JUPyiwrY-price-1",
+      "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+      "ticker": "JUP",
+      "checkedAt": "2026-12-22T22:00:21.513Z",
+      "kind": "price",
+      "severity": "yellow",
+      "message": "JUP: price moved +7.09% since the last check",
+      "detail": "Previous price $0.187494 → now $0.200792."
+    },
+    {
+      "id": "2026-12-22T22:01:37.760Z-A3H3i6NA-flags-2",
+      "mint": "A3H3i6NApqJhuW17dXV6jdfKcJPmrRdz9dyAufWBXqnD",
+      "ticker": "bob",
+      "checkedAt": "2026-12-22T22:01:37.760Z",
+      "kind": "flags",
+      "severity": "red",
+      "message": "bob: red flags increased from 0 to 2",
+      "detail": "Open the memo to see the new flags."
+    },
     {
       "id": "2026-12-22T01:30:18.091Z-A3H3i6NA-flags-1",
       "mint": "A3H3i6NApqJhuW17dXV6jdfKcJPmrRdz9dyAufWBXqnD",
