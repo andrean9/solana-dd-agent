@@ -1,25 +1,25 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-24T18:47:07.189Z",
+  "generatedAt": "2026-12-24T23:28:38.565Z",
   "schedule": "hourly",
   "scheduleCron": "17 * * * *",
   "source": "github-actions",
   "workflow": ".github/workflows/watch-check.yml",
-  "runId": "51646632507",
-  "runUrl": "https://github.com/andrean9/solana-dd-agent/actions/runs/51646632507",
+  "runId": "51686337072",
+  "runUrl": "https://github.com/andrean9/solana-dd-agent/actions/runs/51686337072",
   "keyMode": "keyless",
   "tokens": [
     {
       "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
       "ticker": "JUP",
-      "checkedAt": "2026-12-24T18:47:07.190Z",
+      "checkedAt": "2026-12-24T23:28:38.566Z",
       "status": "ok",
       "reason": null
     },
     {
       "mint": "A3H3i6NApqJhuW17dXV6jdfKcJPmrRdz9dyAufWBXqnD",
       "ticker": "bob",
-      "checkedAt": "2026-12-24T18:47:18.285Z",
+      "checkedAt": "2026-12-24T23:28:49.586Z",
       "status": "ok",
       "reason": null
     }
