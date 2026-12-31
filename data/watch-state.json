@@ -1,13 +1,13 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-31T11:00:03.858Z",
+  "updatedAt": "2026-12-31T18:49:19.519Z",
   "tokens": {
     "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN": {
       "check": {
         "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
-        "checkedAt": "2026-12-31T11:00:04.030Z",
-        "priceUsd": 0.1998413722,
-        "reserveUsd": 1399498.766,
+        "checkedAt": "2026-12-31T18:49:19.685Z",
+        "priceUsd": 0.1860006907,
+        "reserveUsd": 1333125.7741,
         "redFlags": 0
       },
       "snapshot": null
@@ -15,8 +15,8 @@
     "A3H3i6NApqJhuW17dXV6jdfKcJPmrRdz9dyAufWBXqnD": {
       "check": {
         "mint": "A3H3i6NApqJhuW17dXV6jdfKcJPmrRdz9dyAufWBXqnD",
-        "checkedAt": "2026-12-31T11:01:27.939Z",
-        "priceUsd": 0.000005123751836,
+        "checkedAt": "2026-12-31T18:50:32.970Z",
+        "priceUsd": 0.000005078366893,
         "reserveUsd": null,
         "redFlags": 1
       },
