@@ -1,30 +1,40 @@
 {
   "version": 1,
-  "generatedAt": "2027-01-01T00:40:35.796Z",
+  "generatedAt": "2027-01-01T08:24:43.247Z",
   "schedule": "hourly",
   "scheduleCron": "17 * * * *",
   "source": "github-actions",
   "workflow": ".github/workflows/watch-check.yml",
-  "runId": "53063632510",
-  "runUrl": "https://github.com/andrean9/solana-dd-agent/actions/runs/53063632510",
+  "runId": "53112708607",
+  "runUrl": "https://github.com/andrean9/solana-dd-agent/actions/runs/53112708607",
   "keyMode": "keyless",
   "tokens": [
     {
       "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
       "ticker": "JUP",
-      "checkedAt": "2027-01-01T00:40:35.797Z",
+      "checkedAt": "2027-01-01T08:24:43.248Z",
       "status": "ok",
       "reason": null
     },
     {
       "mint": "A3H3i6NApqJhuW17dXV6jdfKcJPmrRdz9dyAufWBXqnD",
       "ticker": "bob",
-      "checkedAt": "2027-01-01T00:40:47.794Z",
+      "checkedAt": "2027-01-01T08:24:54.416Z",
       "status": "ok",
       "reason": null
     }
   ],
   "alerts": [
+    {
+      "id": "2027-01-01T08:25:15.630Z-A3H3i6NA-flags-1",
+      "mint": "A3H3i6NApqJhuW17dXV6jdfKcJPmrRdz9dyAufWBXqnD",
+      "ticker": "bob",
+      "checkedAt": "2027-01-01T08:25:15.630Z",
+      "kind": "flags",
+      "severity": "red",
+      "message": "bob: red flags increased from 0 to 1",
+      "detail": "Open the memo to see the new flags."
+    },
     {
       "id": "2026-12-31T18:49:19.685Z-JUPyiwrY-price-1",
       "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
